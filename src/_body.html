@@ -90,7 +90,7 @@
     <div class="grid g2">
       <div class="panel">
         <h2>Ensinar a IA</h2>
-        <p class="note">Cole um briefing, e-mail, orçamento ou aprendizado de projeto. A IA resume, liga aos fornecedores e separa os itens com valor. Você revisa antes de salvar.</p>
+        <p class="note">Cole ou anexe um briefing, e-mail, orçamento ou aprendizado de projeto. A IA resume, liga aos fornecedores e separa os itens com valor. Você revisa antes de salvar.</p>
         <div class="grid" style="grid-template-columns:1fr 1fr;gap:10px">
           <label class="f">Tipo<select id="eTipo"><option>Orçamento de fornecedor</option><option>Briefing do cliente</option><option>E-mail</option><option>Aprendizado / ocorrência</option></select></label>
           <label class="f">Título<input type="text" id="eTit"></label>
@@ -98,7 +98,7 @@
           <label class="f">Cliente / marca<input type="text" id="eCli"></label>
         </div>
         <label class="f" style="margin-top:10px">Conteúdo<textarea id="eTxt"></textarea></label>
-        <div class="row" style="margin-top:8px"><label class="btn min" style="display:inline-flex;align-items:center">Abrir arquivo de texto (.txt, .eml, .csv)<input type="file" id="eFile" accept=".txt,.eml,.csv,.md,.html,.htm" hidden></label><span class="note">PDF e Word: copie o texto e cole.</span></div>
+        <div class="row" style="margin-top:8px"><label class="btn sec" style="display:inline-flex;align-items:center">📎 Anexar arquivos<input type="file" id="eFile" multiple accept=".pdf,.docx,.doc,.xlsx,.xls,.xlsm,.ods,.csv,.txt,.eml,.msg,.md,.html,.htm,.png,.jpg,.jpeg,.webp" hidden></label><span class="note">PDF, Word, Excel, CSV, e-mail (.eml), texto ou foto. Pode escolher vários ou arrastar para a caixa de conteúdo.</span></div>
         <div class="row" style="margin-top:10px"><button class="btn" id="eGo">Analisar com IA</button></div>
         <p class="note" id="eMsg"></p>
       </div>

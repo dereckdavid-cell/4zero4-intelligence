@@ -210,7 +210,30 @@ $('#bOut').addEventListener('click',async e=>{const o=e.target.closest('[data-op
 
 /* ---------- ensinar ---------- */
 let lastE=null;
-$('#eFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;if(f.size>400000)return toast('Arquivo grande demais — cole só o trecho relevante.');$('#eTxt').value=await f.text();if(!$('#eTit').value)$('#eTit').value=f.name.replace(/\.[^.]+$/,'');e.target.value=''});
+const carregarJS=(()=>{const c={};return u=>c[u]||(c[u]=new Promise((ok,er)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>{delete c[u];er(new Error('Não consegui carregar o leitor de arquivo. Verifique a internet.'))};document.head.appendChild(s)}))})();
+const b64=buf=>{let s='';const a=new Uint8Array(buf);for(let i=0;i<a.length;i+=32768)s+=String.fromCharCode.apply(null,a.subarray(i,i+32768));return btoa(s)};
+async function lerPorIA(f,buf){if(f.size>4e6)throw new Error('arquivo acima de 4 MB para leitura pela IA');const r=await fn('ia-ensinar',{acao:'extrair',nome:f.name,mime:f.type||(/\.pdf$/i.test(f.name)?'application/pdf':'image/jpeg'),base64:b64(buf)});return r.texto||''}
+async function lerArquivo(f){const ext=(f.name.match(/\.([^.]+)$/)||[])[1]?.toLowerCase()||'';
+  if(f.size>15e6)throw new Error('arquivo acima de 15 MB');
+  if(['xlsx','xls','xlsm','ods','csv'].includes(ext)){const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
+    return wb.SheetNames.map(n=>{const csv=XLSX.utils.sheet_to_csv(wb.Sheets[n],{FS:' ; ',blankrows:false}).split('\n').filter(l=>l.replace(/[ ;]/g,'')).join('\n');return csv?`--- Aba: ${n} ---\n${csv}`:''}).filter(Boolean).join('\n\n')}
+  if(ext==='docx'){await carregarJS('https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js');return (await mammoth.extractRawText({arrayBuffer:await f.arrayBuffer()})).value}
+  if(ext==='doc')throw new Error('formato .doc antigo: abra no Word e salve como .docx ou PDF');
+  if(ext==='pdf'){const buf=await f.arrayBuffer();await carregarJS('https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js');
+    pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+    const pdf=await pdfjsLib.getDocument({data:buf.slice(0)}).promise;let t='';for(let p=1;p<=Math.min(pdf.numPages,60);p++){const c=await (await pdf.getPage(p)).getTextContent();let y=null;for(const it of c.items){if(y!==null&&Math.abs(it.transform[5]-y)>2)t+='\n';else if(y!==null)t+=' ';t+=it.str;y=it.transform[5]}t+='\n\n'}
+    if(t.replace(/\s/g,'').length>=60*Math.min(pdf.numPages,3))return t;return lerPorIA(f,buf)}  /* PDF escaneado: a IA lê a imagem */
+  if(['png','jpg','jpeg','webp'].includes(ext))return lerPorIA(f,await f.arrayBuffer());
+  if(ext==='msg')throw new Error('e-mail do Outlook (.msg): no Outlook use Arquivo → Salvar como → .eml ou imprima em PDF');
+  return f.text()}
+async function anexar(files){files=[...files];if(!files.length)return;const msg=$('#eMsg');let ok=0;
+  for(const f of files){msg.innerHTML=`<span class="spin"></span> Lendo ${esc(f.name)}…`;
+    try{const t=(await lerArquivo(f)).trim();if(!t){toast(`${f.name}: não encontrei texto no arquivo.`);continue}
+      const ta=$('#eTxt');ta.value=(ta.value.trim()?ta.value.trim()+'\n\n':'')+`=== Arquivo: ${f.name} ===\n`+t;ok++;
+      if(!$('#eTit').value)$('#eTit').value=f.name.replace(/\.[^.]+$/,'')}catch(e){toast(`${f.name}: ${e.message}`)}}
+  const n=$('#eTxt').value.length;msg.textContent=ok?`${ok} arquivo(s) anexado(s). Confira o texto e clique em Analisar.${n>60000?' O conteúdo está grande: a IA analisa os primeiros 60 mil caracteres.':''}`:''}
+$('#eFile').addEventListener('change',async e=>{await anexar(e.target.files);e.target.value=''});
+{const z=$('#eTxt');['dragover','dragenter'].forEach(ev=>z.addEventListener(ev,e=>{e.preventDefault();z.classList.add('drop')}));['dragleave','drop'].forEach(ev=>z.addEventListener(ev,()=>z.classList.remove('drop')));z.addEventListener('drop',e=>{e.preventDefault();if(e.dataTransfer.files.length)anexar(e.dataTransfer.files)})}
 $('#eGo').addEventListener('click',async()=>{const txt=$('#eTxt').value.trim();if(txt.length<20)return $('#eMsg').textContent='Cole o conteúdo antes de analisar.';const b=$('#eGo');b.disabled=true;$('#eMsg').innerHTML='<span class="spin"></span> Analisando…';
   try{const r=await fn('ia-ensinar',{acao:'analisar',tipo:$('#eTipo').value,texto:txt});lastE={txt,r:r.resultado};rE(r.resultado);$('#eMsg').textContent=''}catch(e){$('#eMsg').textContent=e.message}finally{b.disabled=false}});
 function rE(r){const fl=r.fornecedores||[],it=(r.itens||[]).filter(i=>i&&i.item),cam=$('#eTipo').value.startsWith('Orçamento')?'Cotado':'Estimado';

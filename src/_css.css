@@ -88,3 +88,5 @@ td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .crit{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 .big{font:600 40px/1 "Space Grotesk"}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+
+#eTxt.drop{outline:2px dashed var(--co,#1240e0);outline-offset:2px;background:#eef3ff}

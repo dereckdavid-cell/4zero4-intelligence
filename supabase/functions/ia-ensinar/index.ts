@@ -1,4 +1,4 @@
-import { cors, json, servico, quemChamou, gerarJSON, vetor, corta } from "./comum.ts";
+import { cors, json, servico, quemChamou, gerarJSON, lerArquivoIA, vetor, corta } from "./comum.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -9,6 +9,14 @@ Deno.serve(async (req) => {
     if (!["admin", "materiais"].includes(eu.papel)) return json({ erro: "Só Materiais e Administrador ensinam a IA." }, 403);
     const b = await req.json();
 
+    if (b.acao === "extrair") {
+      const mime = String(b.mime || "");
+      if (!/^(application\/pdf|image\/(png|jpeg|webp))$/.test(mime)) return json({ erro: "Tipo de arquivo não suportado para leitura pela IA." }, 400);
+      const dados = String(b.base64 || "");
+      if (!dados || dados.length > 5_600_000) return json({ erro: "Arquivo vazio ou acima de 4 MB." }, 400);
+      return json({ texto: await lerArquivoIA(adm, mime, dados) });
+    }
+
     if (b.acao === "analisar") {
       const texto = String(b.texto || "").trim();
       if (texto.length < 20) return json({ erro: "Conteúdo curto demais." }, 400);
@@ -18,7 +26,7 @@ Deno.serve(async (req) => {
 Extraia: resumo objetivo; tags de materiais/processos; fornecedores citados, ligando ao ID da lista quando nome, razão social, CNPJ ou domínio de e-mail baterem (senão id null); cada item com valor exatamente como no texto, sem calcular nem inventar (null quando faltar); aprendizados úteis para próximos projetos (problemas, prazos, qualidade, soluções técnicas); job, cliente e marca se aparecerem.
 
 CONTEÚDO:
-"""${corta(texto, 30000)}"""
+"""${corta(texto, 60000)}"""
 
 FORNECEDORES DA BASE (id | nome | razão social | CNPJ | e-mail):
 ${lista}
