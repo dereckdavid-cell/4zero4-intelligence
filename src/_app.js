@@ -216,7 +216,7 @@ async function lerPorIA(f,buf){if(f.size>4e6)throw new Error('arquivo acima de 4
 async function lerArquivo(f){const ext=(f.name.match(/\.([^.]+)$/)||[])[1]?.toLowerCase()||'';
   if(f.size>15e6)throw new Error('arquivo acima de 15 MB');
   if(['xlsx','xls','xlsm','ods','csv'].includes(ext)){const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
-    return wb.SheetNames.map(n=>{const csv=XLSX.utils.sheet_to_csv(wb.Sheets[n],{FS:' ; ',blankrows:false}).split('\n').filter(l=>l.replace(/[ ;]/g,'')).join('\n');return csv?`--- Aba: ${n} ---\n${csv}`:''}).filter(Boolean).join('\n\n')}
+    return wb.SheetNames.map(n=>{const ws=wb.Sheets[n];if(ws['!cols'])ws['!cols'].forEach(c=>c&&delete c.hidden);const ln=XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:'',blankrows:false}).map(r=>r.map(c=>String(c).replace(/\s+/g,' ').trim()).filter(c=>c&&!/^(TRUE|FALSE|VERDADEIRO|FALSO)$/i.test(c)).join(' | ')).filter(Boolean).join('\n');return ln?`--- Aba: ${n} ---\n${ln}`:''}).filter(Boolean).join('\n\n')}
   if(ext==='docx'){await carregarJS('https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js');return (await mammoth.extractRawText({arrayBuffer:await f.arrayBuffer()})).value}
   if(ext==='doc')throw new Error('formato .doc antigo: abra no Word e salve como .docx ou PDF');
   if(ext==='pdf'){const buf=await f.arrayBuffer();await carregarJS('https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js');

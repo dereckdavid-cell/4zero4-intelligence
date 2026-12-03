@@ -25,7 +25,7 @@ export async function quemChamou(req: Request, adm: SupabaseClient) {
 
 async function configIA(adm: SupabaseClient) {
   const { data } = await adm.from("config").select("valor").eq("chave", "ia").maybeSingle();
-  return { modelo: data?.valor?.modelo || "gemini-3.5-flash-lite", embedding: data?.valor?.embedding || "gemini-embedding-001" };
+  return { modelo: data?.valor?.modelo || "gemini-3.5-flash-lite", reserva: (data?.valor?.reserva as string[]) || ["gemini-flash-lite-latest", "gemini-flash-latest"], embedding: data?.valor?.embedding || "gemini-embedding-001" };
 }
 
 const chave = () => {
@@ -34,40 +34,42 @@ const chave = () => {
   return k;
 };
 
+/** Chama o Gemini com novas tentativas (sobrecarga 429/500/503) e modelo reserva. */
+async function chamarGemini(adm: SupabaseClient, parts: unknown[], generationConfig: Record<string, unknown>): Promise<string> {
+  const { modelo, reserva } = await configIA(adm);
+  const modelos = [...new Set([modelo, ...reserva])];
+  let ultimo = "";
+  for (const m of modelos) {
+    for (let t = 0; t < 3; t++) {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": chave() },
+        body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) return (j?.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("");
+      ultimo = `IA respondeu ${r.status}: ${j?.error?.message || "erro"}`;
+      if (r.status === 404 || r.status === 400 && !/overload|demand/i.test(ultimo)) break; // modelo indisponível: tenta o reserva
+      if (![429, 500, 502, 503, 504].includes(r.status)) throw new Error(ultimo);
+      await new Promise((ok) => setTimeout(ok, [1500, 4000, 0][t]));
+    }
+  }
+  throw new Error(ultimo.includes("503") || ultimo.includes("429")
+    ? "A IA do Google está sobrecarregada agora. Espere um ou dois minutos e clique de novo." : ultimo);
+}
+
 /** Gera JSON com o Gemini. */
 export async function gerarJSON(adm: SupabaseClient, prompt: string): Promise<any> {
-  const { modelo } = await configIA(adm);
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": chave() },
-    body: JSON.stringify({
-      contents: [{ role: "user", parts: [{ text: prompt }] }],
-      generationConfig: { responseMimeType: "application/json", temperature: 0.2 },
-    }),
-  });
-  const j = await r.json();
-  if (!r.ok) throw new Error(`IA respondeu ${r.status}: ${j?.error?.message || "erro"}`);
-  const txt = (j?.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("");
+  const txt = await chamarGemini(adm, [{ text: prompt }], { responseMimeType: "application/json", temperature: 0.2 });
   try { return JSON.parse(txt); } catch { throw new Error("A IA devolveu um formato inválido. Tente de novo."); }
 }
 
 /** Lê PDF escaneado ou foto e devolve o texto transcrito. */
 export async function lerArquivoIA(adm: SupabaseClient, mime: string, base64: string): Promise<string> {
-  const { modelo } = await configIA(adm);
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": chave() },
-    body: JSON.stringify({
-      contents: [{ role: "user", parts: [
-        { inline_data: { mime_type: mime, data: base64 } },
-        { text: "Transcreva fielmente todo o texto deste arquivo (orçamento, briefing, e-mail ou documento técnico). Mantenha valores, quantidades, medidas e nomes exatamente como aparecem; tabelas como linhas com colunas separadas por ' ; '. Não resuma, não comente, não invente. Responda só com o texto." },
-      ] }],
-      generationConfig: { temperature: 0 },
-    }),
-  });
-  const j = await r.json();
-  if (!r.ok) throw new Error(`IA respondeu ${r.status}: ${j?.error?.message || "erro"}`);
-  return (j?.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("").trim();
+  return (await chamarGemini(adm, [
+    { inline_data: { mime_type: mime, data: base64 } },
+    { text: "Transcreva fielmente todo o texto deste arquivo (orçamento, briefing, e-mail ou documento técnico). Mantenha valores, quantidades, medidas e nomes exatamente como aparecem; tabelas como linhas com colunas separadas por ' | '. Não resuma, não comente, não invente. Responda só com o texto." },
+  ], { temperature: 0 })).trim();
 }
 
 /** Vetor de 768 dimensões para busca semântica. */
