@@ -37,7 +37,9 @@
     <nav id="nav">
       <a href="#painel" data-v="painel" title="Painel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span>Painel</span></a>
       <a href="#fornecedores" data-v="fornecedores" title="Fornecedores"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V9l6-4v4l6-4v4l6-4v16z"/><path d="M7 21v-4h4v4"/></svg><span>Fornecedores</span></a>
+      <a href="#produto" data-v="produto" title="Buscar produto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span>Buscar produto</span></a>
       <a href="#briefing" data-v="briefing" data-p="admin materiais produtor" title="Briefing → fornecedor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2 2.2.8-2.2.8L19 21l-.8-2.2-2.2-.8 2.2-.8z"/></svg><span>Briefing → fornecedor</span></a>
+      <a href="#compras" data-v="compras" data-p="admin materiais" title="Compras e custos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Compras e custos</span></a>
       <a href="#ensinar" data-v="ensinar" data-p="admin materiais" title="Ensinar a IA"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2z"/><path d="M4 19V5"/><path d="M9 8h6M9 12h4"/></svg><span>Ensinar a IA</span></a>
       <a href="#cotacoes" data-v="cotacoes" data-p="admin materiais" title="Cotações"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg><span>Cotações</span></a>
       <a href="#usuarios" data-v="usuarios" data-p="admin" title="Usuários"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 010 7M18.5 14.8c1.7.8 2.7 2.6 3 5.2"/></svg><span>Usuários</span></a>
@@ -52,7 +54,7 @@
     <header class="topbar">
       <button id="menuBtn" aria-label="Abrir menu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
       <div><h1 id="tituloView">Painel</h1><div class="sub">Departamento de Materiais · SEA / Grupo 4ZERO4</div></div>
-      <div class="me"><span class="nm" id="quem"></span><span class="avatar" id="avatar"></span></div>
+      <form id="gBusca" class="gsearch" role="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="gQ" placeholder="Buscar produto, material ou serviço… ex.: display acrílico" aria-label="Buscar produto"></form><div class="me"><span class="nm" id="quem"></span><span class="avatar" id="avatar"></span></div>
     </header>
     <main>
       <p id="status" class="note"></p>
@@ -111,6 +113,26 @@
           </div>
         </div>
         <div class="grid cards" id="flist"></div>
+      </section>
+
+      <section class="view" id="v-produto">
+        <div class="cardbox" style="margin-bottom:16px">
+          <form id="pForm" class="row" style="gap:10px"><input type="search" id="pQ" placeholder="O que você precisa? Ex.: display de chão MDF, adesivo vinil, totem ACM, fachada luminosa" style="flex:1 1 360px;font-size:17px;min-height:50px" aria-label="Produto"><button class="btn" style="min-height:50px">Buscar</button><button type="button" class="btn sec" id="pIA" data-p="admin materiais produtor" style="min-height:50px">Perguntar à IA</button></form>
+          <div class="row" style="margin-top:10px" id="pSug"></div>
+        </div>
+        <div id="pOut"><div class="empty">Digite um produto, material ou serviço. O sistema mostra quem faz, o histórico de preços e o que já foi aprendido sobre ele.</div></div>
+      </section>
+
+      <section class="view" id="v-compras">
+        <div class="cardbox" style="margin-bottom:16px">
+          <div class="row" style="justify-content:space-between">
+            <div class="seg2" id="cModo"><button data-m="item" class="on">Comparar por item</button><button data-m="job">Comparar por projeto (job)</button></div>
+            <div class="row"><button class="btn min" id="cModelo">Baixar modelo de planilha</button><label class="btn sec" style="display:inline-flex;align-items:center">Importar planilha de cotações<input type="file" id="cFile" accept=".xlsx,.xls,.csv" hidden></label></div>
+          </div>
+          <div class="row" style="margin-top:12px" id="cSel"></div>
+          <p class="note" id="cMsg"></p>
+        </div>
+        <div id="cOut"></div>
       </section>
 
       <section class="view" id="v-briefing">
