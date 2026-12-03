@@ -202,5 +202,5 @@ create index if not exists idx_sug_usuario on public.sugestoes(usuario);
 
 insert into public.config(chave, valor) values
   ('homologacao', '{"pesos":{"cap":0.20,"qua":0.25,"pra":0.20,"cus":0.15,"est":0.10,"ate":0.10},"cortes":{"A":8,"B":6}}'),
-  ('ia', '{"modelo":"gemini-2.5-flash","embedding":"gemini-embedding-001"}')
+  ('ia', '{"modelo":"gemini-3.5-flash-lite","embedding":"gemini-embedding-001"}')
 on conflict (chave) do nothing;

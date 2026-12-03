@@ -25,7 +25,7 @@ export async function quemChamou(req: Request, adm: SupabaseClient) {
 
 async function configIA(adm: SupabaseClient) {
   const { data } = await adm.from("config").select("valor").eq("chave", "ia").maybeSingle();
-  return { modelo: data?.valor?.modelo || "gemini-2.5-flash", embedding: data?.valor?.embedding || "gemini-embedding-001" };
+  return { modelo: data?.valor?.modelo || "gemini-3.5-flash-lite", embedding: data?.valor?.embedding || "gemini-embedding-001" };
 }
 
 const chave = () => {
