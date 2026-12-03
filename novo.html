@@ -10,12 +10,12 @@
 <style>/* VOICE: plataforma SaaS corporativa — limpa, precisa, calma; a informação manda.
    IDEA: um painel de operações (Power BI / Linear): trilho lateral escuro com a marca SEA, área de trabalho cinza-clara com cartões brancos.
    PICTURE: o próprio painel — indicadores clicáveis, rosca de homologação, mapa do Brasil em ladrilhos, central de alertas.
-   COLOUR and TYPE: índigo SEA #2E17CC (do logo), trilho #15124A, fundo #F4F6FA, amarelo SEA #F9C51B só como detalhe; verde/laranja/vermelho semânticos. Inter + Space Grotesk.
+   COLOUR and TYPE: azul institucional #1240E0 (o azul original do sistema) no trilho e nos botões, fundo #F4F6FA, amarelo SEA #F9C51B só como detalhe; verde/laranja/vermelho semânticos. Inter + Space Grotesk.
    LAYOUT: trilho retrátil à esquerda, barra superior fina, grade de 12 colunas que usa a largura toda; empilha abaixo de 900px. */
 :root{color-scheme:light dark;
 --bg:light-dark(#f4f6fa,#0b0d17);--card:light-dark(#ffffff,#121528);--ink:light-dark(#0f1222,#e7e9f5);--mut:light-dark(#5c6378,#98a0bb);
---line:light-dark(#e4e7ef,#242a45);--zone:light-dark(#f7f8fc,#171b33);--co:#2e17cc;--co2:light-dark(#2e17cc,#8f86ff);--coSoft:light-dark(#eeecff,#211d52);
---rail:#15124a;--rail2:#1f1a66;--sun:#f9c51b;
+--line:light-dark(#e4e7ef,#242a45);--zone:light-dark(#f7f8fc,#171b33);--co:#1240e0;--co2:light-dark(#1240e0,#6f8dff);--coSoft:light-dark(#e8eeff,#16214d);
+--rail:#1240e0;--rail2:#0d34c2;--sun:#f9c51b;
 --ok:light-dark(#12804a,#4cd08d);--okSoft:light-dark(#e6f6ee,#10301f);--warn:light-dark(#c25b00,#ffaa4d);--warnSoft:light-dark(#fff1e3,#3a2410);--bad:light-dark(#c42b20,#ff7b70);--badSoft:light-dark(#fdeceb,#3d1513);
 --sh:0 1px 2px rgba(16,20,45,.06),0 1px 3px rgba(16,20,45,.05);--sh2:0 8px 24px rgba(16,20,45,.10)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -37,14 +37,14 @@ a{color:var(--co2)}
 .mini .brand img.full{display:none}.mini .brand img.mk{display:block}
 .mini .brand{padding:18px 12px 14px;justify-content:center}
 .rail nav{display:flex;flex-direction:column;gap:2px;padding:8px 10px;flex:1}
-.rail nav a{display:flex;align-items:center;gap:12px;color:#cfd0f5;text-decoration:none;padding:10px 12px;border-radius:10px;font-weight:500;white-space:nowrap;min-height:42px;transition:background .15s,color .15s}
+.rail nav a{display:flex;align-items:center;gap:12px;color:#dfe6ff;text-decoration:none;padding:10px 12px;border-radius:10px;font-weight:500;white-space:nowrap;min-height:42px;transition:background .15s,color .15s}
 .rail nav a svg{flex:none;width:20px;height:20px}
 .rail nav a:hover{background:var(--rail2);color:#fff}
 .rail nav a.on{background:#fff;color:var(--rail)}
 .rail nav a.on svg{color:var(--co)}
 .mini .rail nav a{justify-content:center;padding:10px}.mini .rail nav a span{display:none}
 .rail .foot{padding:12px 10px 16px;border-top:1px solid #ffffff1a;display:grid;gap:6px}
-.rail .foot button{display:flex;align-items:center;gap:12px;background:none;border:0;color:#cfd0f5;padding:10px 12px;border-radius:10px;cursor:pointer;min-height:42px;white-space:nowrap}
+.rail .foot button{display:flex;align-items:center;gap:12px;background:none;border:0;color:#dfe6ff;padding:10px 12px;border-radius:10px;cursor:pointer;min-height:42px;white-space:nowrap}
 .rail .foot button:hover{background:var(--rail2);color:#fff}
 .rail .foot svg{flex:none;width:20px;height:20px}
 .mini .rail .foot button{justify-content:center}.mini .rail .foot span{display:none}
@@ -185,7 +185,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .loginwrap{min-height:100vh;display:grid;grid-template-columns:1.1fr 1fr}
 .loginart{background:var(--rail);color:#fff;padding:48px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden}
 .loginart img{width:min(320px,70%)}
-.loginart p{max-width:420px;color:#cfd0f5;font-size:16px}
+.loginart p{max-width:420px;color:#dfe6ff;font-size:16px}
 .loginart .ring{position:absolute;right:-60px;bottom:-60px;width:320px;height:320px;border-radius:50%;border:2px solid #ffffff22}
 .loginart .ring.b{right:40px;bottom:80px;width:120px;height:120px;border-color:var(--sun)}
 .loginform{display:grid;place-items:center;padding:32px}
