@@ -62,6 +62,18 @@ Deno.serve(async (req) => {
       await adm.from("perfis").update({ trocar_senha: true }).eq("id", b.id);
       return json({ ok: true });
     }
+    if (b.acao === "excluir") {
+      if (b.id === eu.id) return json({ erro: "Você não pode excluir o próprio usuário." }, 400);
+      const { data: alvo } = await adm.from("perfis").select("papel").eq("id", b.id).maybeSingle();
+      if (alvo?.papel === "admin") {
+        const { count } = await adm.from("perfis").select("id", { count: "exact", head: true }).eq("papel", "admin").eq("ativo", true);
+        if ((count || 0) <= 1) return json({ erro: "Não é possível excluir o último administrador." }, 400);
+      }
+      const { error } = await adm.auth.admin.deleteUser(b.id);
+      if (error) return json({ erro: error.message }, 400);
+      await adm.from("perfis").delete().eq("id", b.id);
+      return json({ ok: true });
+    }
     return json({ erro: "Ação desconhecida." }, 400);
   } catch (e) {
     return json({ erro: (e as Error).message }, 500);

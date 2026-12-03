@@ -30,3 +30,9 @@ html=f'''<!DOCTYPE html>
 </html>
 '''
 (R/'novo.html').write_text(html)
+
+# versão atual (index.html)
+css1=(R/'src/_css.css').read_text();body1=(R/'src/_body.html').read_text()
+js1=(R/'src/_app.js').read_text().replace('__SUPA_URL__',URL).replace('__SUPA_KEY__',KEY)
+html1=html.replace(css,css1+"\n.view{display:none}.view.on{display:block}").replace(body,body1).replace(js,js1).replace('<title>Fornecedores · Materiais SEA</title>','<title>Materiais · Fornecedores</title>')
+(R/'index.html').write_text(html1)
