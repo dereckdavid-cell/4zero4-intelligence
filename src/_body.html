@@ -1,0 +1,155 @@
+<header class="strip">
+  <div class="top"><h1>Materiais · Fornecedores</h1><span class="sub">Departamento de Materiais — SEA / Grupo 4ZERO4</span>
+    <span class="sub" id="quem" style="margin-left:auto"></span><button class="btn min" id="sair" hidden style="color:#fff;border-color:#fff8;min-height:36px;padding:4px 12px">Sair</button></div>
+  <nav id="nav" hidden>
+    <a href="#painel" data-v="painel">Painel</a>
+    <a href="#fornecedores" data-v="fornecedores">Fornecedores</a>
+    <a href="#briefing" data-v="briefing" data-p="admin materiais produtor">Briefing → fornecedor</a>
+    <a href="#ensinar" data-v="ensinar" data-p="admin materiais">Ensinar a IA</a>
+    <a href="#cotacoes" data-v="cotacoes" data-p="admin materiais">Cotações</a>
+    <a href="#usuarios" data-v="usuarios" data-p="admin">Usuários</a>
+  </nav>
+</header>
+<main>
+  <p id="status" class="note">Carregando…</p>
+
+  <section class="view" id="v-login">
+    <div class="panel" style="max-width:420px;margin:6vh auto">
+      <h2 id="lgTit">Entrar</h2>
+      <p class="note" id="lgSub">Use o e-mail e a senha que o administrador enviou.</p>
+      <form id="lgForm" class="grid" style="gap:10px;margin-top:10px">
+        <label class="f" id="lgNomeL" hidden>Seu nome<input type="text" id="lgNome" autocomplete="name"></label>
+        <label class="f">E-mail<input type="text" id="lgEmail" autocomplete="username" inputmode="email"></label>
+        <label class="f">Senha<input type="password" id="lgSenha" autocomplete="current-password" style="background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 11px;font-size:16px;min-height:44px;width:100%"></label>
+        <button class="btn" id="lgBtn" type="submit">Entrar</button>
+        <p class="note" id="lgMsg"></p>
+      </form>
+    </div>
+  </section>
+
+  <section class="view" id="v-senha">
+    <div class="panel" style="max-width:420px;margin:6vh auto">
+      <h2>Crie sua senha</h2><p class="note">Você entrou com uma senha provisória. Escolha uma nova, com pelo menos 8 caracteres.</p>
+      <form id="snForm" class="grid" style="gap:10px;margin-top:10px">
+        <label class="f">Nova senha<input type="password" id="sn1" autocomplete="new-password" style="background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 11px;font-size:16px;min-height:44px;width:100%"></label>
+        <label class="f">Repita a senha<input type="password" id="sn2" autocomplete="new-password" style="background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 11px;font-size:16px;min-height:44px;width:100%"></label>
+        <button class="btn" type="submit">Salvar senha</button><p class="note" id="snMsg"></p>
+      </form>
+    </div>
+  </section>
+
+  <section class="view" id="v-painel">
+    <div class="grid g4" id="kpis"></div>
+    <div class="grid g2" style="margin-top:14px">
+      <div class="panel"><h3>Fornecedores por categoria</h3><div id="pCat" style="margin-top:10px"></div></div>
+      <div class="panel"><h3>Homologação</h3><div id="pHom" style="margin-top:10px"></div>
+        <h3 style="margin-top:18px">Pontos de atenção da base</h3><div id="pAlert" style="margin-top:8px;font-size:14px"></div></div>
+    </div>
+    <div class="grid g2" style="margin-top:14px" data-p="admin materiais produtor">
+      <div class="panel"><h3>Documentos vencidos ou vencendo em 30 dias</h3><div id="pDocs" style="margin-top:8px"></div></div>
+      <div class="panel"><h3>Desempenho nos jobs avaliados</h3><div id="pPerf" style="margin-top:8px"></div></div>
+    </div>
+    <div class="panel" style="margin-top:14px" data-p="admin materiais">
+      <h3>Respostas do Forms</h3>
+      <p class="note">No Forms, abra <b>Respostas → Abrir no Excel</b> e baixe a planilha. Escolha o arquivo aqui: o sistema cruza pelo CNPJ, cria os novos (não homologados) e atualiza só os dados declarados dos que já existem.</p>
+      <div class="row"><label class="btn sec" style="display:inline-flex;align-items:center">Escolher planilha do Forms (.xlsx)<input type="file" id="fxFile" accept=".xlsx,.xls,.csv" hidden></label><span class="note" id="fxMsg"></span></div>
+      <div class="row" style="margin-top:12px"><button class="btn min" id="expF">Exportar fornecedores (CSV)</button><button class="btn min" id="expQ" data-p="admin materiais">Exportar cotações (CSV)</button></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-fornecedores">
+    <div class="filters">
+      <input class="q" type="search" id="fq" placeholder="Buscar por nome, CNPJ, material, equipamento, cliente…" aria-label="Buscar">
+      <select id="fcat" aria-label="Categoria"></select>
+      <select id="fuf" aria-label="Atende a UF"></select>
+      <select id="fst" aria-label="Status de homologação"></select>
+      <select id="fesp" aria-label="Especialidade"></select>
+    </div>
+    <div class="row" style="justify-content:space-between;margin-bottom:12px">
+      <div class="row"><label class="row note"><input type="checkbox" id="finst"> Equipe própria de instalação</label>
+      <label class="row note"><input type="checkbox" id="fvt"> Aceita visita técnica</label></div>
+      <div class="row"><span class="note" id="fcount"></span><button class="btn" id="novoF" data-p="admin materiais">+ Novo fornecedor</button></div>
+    </div>
+    <div class="grid cards" id="flist"></div>
+  </section>
+
+  <section class="view" id="v-briefing">
+    <div class="grid g2">
+      <div class="panel">
+        <h2>Cole o briefing</h2>
+        <p class="note">A IA identifica materiais e processos e indica os fornecedores mais aderentes, usando capacidade, equipamentos, região, homologação, o histórico dos jobs e as decisões que a equipe tomou em briefings parecidos.</p>
+        <textarea id="bTxt" placeholder="Ex.: 500 displays de chão em MDF com impressão UV, 180x60 cm, entrega em SP e RJ em 25 dias, com instalação em 120 PDVs…"></textarea>
+        <div class="row" style="margin-top:10px"><button class="btn" id="bGo">Sugerir fornecedores</button></div>
+        <p class="note" id="bMsg"></p>
+      </div>
+      <div id="bOut"><div class="empty">As sugestões aparecem aqui. Ao final, diga se ajudou e quem foi contratado: é assim que a IA aprende.</div></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-ensinar">
+    <div class="grid g2">
+      <div class="panel">
+        <h2>Ensinar a IA</h2>
+        <p class="note">Cole um briefing, e-mail, orçamento ou aprendizado de projeto. A IA resume, liga aos fornecedores e separa os itens com valor. Você revisa antes de salvar.</p>
+        <div class="grid" style="grid-template-columns:1fr 1fr;gap:10px">
+          <label class="f">Tipo<select id="eTipo"><option>Orçamento de fornecedor</option><option>Briefing do cliente</option><option>E-mail</option><option>Aprendizado / ocorrência</option></select></label>
+          <label class="f">Título<input type="text" id="eTit"></label>
+          <label class="f">Código do job<input type="text" id="eJob" placeholder="SEA-0000"></label>
+          <label class="f">Cliente / marca<input type="text" id="eCli"></label>
+        </div>
+        <label class="f" style="margin-top:10px">Conteúdo<textarea id="eTxt"></textarea></label>
+        <div class="row" style="margin-top:8px"><label class="btn min" style="display:inline-flex;align-items:center">Abrir arquivo de texto (.txt, .eml, .csv)<input type="file" id="eFile" accept=".txt,.eml,.csv,.md,.html,.htm" hidden></label><span class="note">PDF e Word: copie o texto e cole.</span></div>
+        <div class="row" style="margin-top:10px"><button class="btn" id="eGo">Analisar com IA</button></div>
+        <p class="note" id="eMsg"></p>
+      </div>
+      <div id="eOut"><div class="empty">A análise aparece aqui para revisão.</div></div>
+    </div>
+    <div class="panel" style="margin-top:14px">
+      <div class="row" style="justify-content:space-between"><h3>Base de ensino</h3><input type="search" id="kq" placeholder="Buscar nos registros…" style="max-width:320px" aria-label="Buscar registros"></div>
+      <div id="kList" style="margin-top:10px"></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-cotacoes">
+    <div class="filters" style="grid-template-columns:2fr 1fr 1fr">
+      <input class="q" type="search" id="qq" placeholder="Buscar item, especificação, job, cliente…" aria-label="Buscar cotações">
+      <select id="qcam" aria-label="Camada do custo"></select>
+      <select id="qfor" aria-label="Fornecedor"></select>
+    </div>
+    <div class="row" style="justify-content:space-between;margin-bottom:10px"><span class="note" id="qcount"></span><button class="btn" id="novoQ">+ Registrar cotação</button></div>
+    <div class="scroll"><table class="stack"><thead><tr><th>Data</th><th>Job / cliente</th><th>Item</th><th>Fornecedor</th><th>Qtde</th><th>Unitário</th><th>Total</th><th>Camada</th></tr></thead><tbody id="qBody"></tbody></table></div>
+    <p class="note">Cotação antiga não é preço atual. Estimado ou cotado nunca é custo executado.</p>
+  </section>
+
+  <section class="view" id="v-usuarios">
+    <div class="grid g2">
+      <div class="panel">
+        <h2>Novo usuário</h2>
+        <p class="note">Crie o acesso com uma senha provisória e envie ao colega. No primeiro login ele troca a senha.</p>
+        <div class="grid" style="gap:10px;margin-top:8px">
+          <label class="f">Nome<input type="text" id="uNome"></label>
+          <label class="f">E-mail<input type="text" id="uEmail" inputmode="email"></label>
+          <label class="f">Perfil<select id="uPapel"><option value="leitura">Leitura — só consulta a base</option><option value="produtor">Produtor — consulta, usa a IA, avalia jobs</option><option value="materiais">Materiais — edita tudo, cotações e ensino</option><option value="admin">Administrador — tudo, inclusive usuários</option></select></label>
+          <label class="f">Senha provisória<input type="text" id="uSenha"></label>
+          <div class="row"><button class="btn min" id="uGerar" type="button">Gerar senha</button><button class="btn" id="uCriar">Criar usuário</button></div>
+          <p class="note" id="uMsg"></p>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>O que cada perfil faz</h2>
+        <div class="scroll" style="margin-top:8px"><table><thead><tr><th>Ação</th><th>Leitura</th><th>Produtor</th><th>Materiais</th><th>Admin</th></tr></thead><tbody>
+          <tr><td>Consultar fornecedores</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+          <tr><td>Ver documentos e avaliações</td><td></td><td>✓</td><td>✓</td><td>✓</td></tr>
+          <tr><td>Usar a IA de briefing</td><td></td><td>✓</td><td>✓</td><td>✓</td></tr>
+          <tr><td>Avaliar job</td><td></td><td>✓</td><td>✓</td><td>✓</td></tr>
+          <tr><td>Ver cotações e valores</td><td></td><td></td><td>✓</td><td>✓</td></tr>
+          <tr><td>Cadastrar, homologar, ensinar</td><td></td><td></td><td>✓</td><td>✓</td></tr>
+          <tr><td>Gerenciar usuários</td><td></td><td></td><td></td><td>✓</td></tr>
+        </tbody></table></div>
+      </div>
+    </div>
+    <div class="panel" style="margin-top:14px"><h3>Usuários</h3><div id="uList" style="margin-top:8px"></div></div>
+  </section>
+</main>
+<div id="ov" role="dialog" aria-modal="true"><div class="modal" id="mod"></div></div>
+<div id="toast" role="status"></div>
