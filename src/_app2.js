@@ -291,7 +291,7 @@ const IC={
  imp:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>',
  seta:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>'};
 const ST_COR={"Homologado":"var(--ok)","Homologado com ressalvas":"#6fbf73","Em validação":"#f39b2f","Cadastrado (não homologado)":"var(--warn)","Suspenso":"var(--bad)","Inativo":"#9aa0b5"};
-let catTodas=false,alFiltro='',geoModo='atende',filtroIds=null;
+let catTodas=false,alFiltro='',geoModo='sede',filtroIds=null;
 const dFil=()=>({c:$('#dCat').value,u:$('#dUf').value,s:$('#dSt').value});
 function baseDash(){const{c,u,s}=dFil();return fs().filter(f=>(!c||(c==='__sem'?!(f.categorias||[]).length:(f.categorias||[]).includes(c)))&&atende(f,u)&&(!s||(f.homologacao?.status||STATUS[0])===s))}
 function irPara(o={}){filtroIds=o.ids?{label:o.label,ids:new Set(o.ids)}:null;const d=dFil();
@@ -344,7 +344,7 @@ function rPainel(){
     {c:crit?'bad':'ok',ic:IC.alert,n:crit,t:crit?'alertas críticos':'nenhum alerta crítico',go:'alertas'}];
   if(pode('admin','materiais','produtor'))K.push({c:'',ic:IC.job,n:S.A.length,t:S.A.length?'jobs avaliados':'jobs avaliados — registre na ficha',go:null});
   if(ESCREVE())K.push({c:'',ic:IC.cot,n:S.Q.length,t:'cotações registradas',go:'cotacoes'});
-  $('#kpis').innerHTML=K.map((k,i)=>`<button class="k ${k.c}" data-k="${i}"><span class="ic">${k.ic}</span><b>${k.n}</b><span>${esc(k.t)}</span></button>`).join('');$('#kpis')._k=K;
+  $('#kpis').style.setProperty('--n',K.length);$('#kpis').innerHTML=K.map((k,i)=>`<button class="k ${k.c}" data-k="${i}"><span class="ic">${k.ic}</span><b>${k.n}</b><span>${esc(k.t)}</span></button>`).join('');$('#kpis')._k=K;
   const sc={};for(const f of base){const s=f.homologacao?.status||STATUS[0];sc[s]=(sc[s]||0)+1}
   $('#pHom').innerHTML=base.length?donut(STATUS.filter(s=>sc[s]).map(s=>[s,sc[s]]),base.length):'<p class="note">Nenhum fornecedor com esses filtros.</p>';
   const cc={};for(const f of base)for(const c of f.categorias||[])cc[c]=(cc[c]||0)+1;const ord=Object.entries(cc).sort((a,b)=>b[1]-a[1]),mx=ord[0]?.[1]||1,lst=catTodas?ord:ord.slice(0,8);
