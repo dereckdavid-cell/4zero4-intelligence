@@ -49,7 +49,7 @@ async function carregar(){
   S.F=new Map(f.map(r=>[r.id,deForn(r)]));
   const h=cfg.find(c=>c.chave==='homologacao');if(h)S.cfg=h.valor;
   if(pode('admin','materiais','produtor')){const[a,d]=await Promise.all([q('avaliacoes'),q('documentos')]);S.A=a.map(r=>({...r.dados,_id:r.id,fornecedorId:r.fornecedor_id,criadoEm:r.criado_em}));S.D=d.map(r=>({...r.dados,validade:r.validade,_id:r.id,fornecedorId:r.fornecedor_id,criadoEm:r.criado_em}))}
-  if(ESCREVE()){const[c,k]=await Promise.all([q('cotacoes'),q('conhecimento','id,dados,fornecedores,criado_em')]);S.Q=c.map(r=>({...r.dados,_id:r.id,fornecedorId:r.fornecedor_id,criadoEm:r.criado_em})).sort((a,b)=>String(b.criadoEm).localeCompare(String(a.criadoEm)));S.K=k.map(r=>({...r.dados,_id:r.id,fornecedores:r.fornecedores||[],criadoEm:r.criado_em})).sort((a,b)=>String(b.criadoEm).localeCompare(String(a.criadoEm)))}
+  if(ESCREVE()){const[c,k,pj]=await Promise.all([q('cotacoes'),q('conhecimento','id,dados,fornecedores,criado_em'),q('projetos').catch(()=>[])]);S.P=pj.map(r=>({...r,criadoEm:r.criado_em})).sort((a,b)=>String(b.dados?.dataApresentacao||b.criado_em).localeCompare(String(a.dados?.dataApresentacao||a.criado_em)));S.Q=c.map(r=>({...r.dados,_id:r.id,fornecedorId:r.fornecedor_id,criadoEm:r.criado_em})).sort((a,b)=>String(b.criadoEm).localeCompare(String(a.criadoEm)));S.K=k.map(r=>({...r.dados,_id:r.id,fornecedores:r.fornecedores||[],criadoEm:r.criado_em})).sort((a,b)=>String(b.criadoEm).localeCompare(String(a.criadoEm)))}
   S.ready=true;$('#status').textContent=S.F.size?'':'A base de fornecedores está vazia.';render();if(cur&&$('#ov').classList.contains('on')&&$('#mod .tabs'))rFicha();
 }
 const erroTxt=e=>{const m=e?.message||String(e||'erro');return /row-level security|permission/i.test(m)?'Seu perfil não tem permissão para isso.':m};
@@ -57,7 +57,7 @@ async function grava(p,ok){const{error}=await p;if(error){toast('Não foi possí
 async function fn(nomeFn,body){const{data,error}=await sb.functions.invoke(nomeFn,{body});if(error){let m=error.message;try{const j=await error.context.json();m=j.erro||m}catch(_){}throw new Error(m)}if(data?.erro)throw new Error(data.erro);return data}
 
 /* ---------- navegação ---------- */
-const VIEWS=['painel','fornecedores','produto','compras','briefing','ensinar','cotacoes','usuarios'];
+const VIEWS=['painel','fornecedores','produto','compras','projetos','briefing','ensinar','cotacoes','usuarios'];
 function permitido(v){const a=document.querySelector(`#nav a[data-v="${v}"]`);return !a?.dataset.p||a.dataset.p.split(' ').includes(EU?.papel)}
 function mostra(id){const lg=id==='v-login'||id==='v-senha';$('#telaLogin').hidden=!lg;$('#shell').hidden=lg;for(const s of document.querySelectorAll('.view'))s.classList.toggle('on',s.id===id)}
 function route(){if(!EU||EU.trocar_senha)return;let v=location.hash.slice(1);if(!VIEWS.includes(v)||!permitido(v))v='painel';
@@ -67,7 +67,7 @@ function aplicaPerfil(){for(const e of document.querySelectorAll('[data-p]'))e.h
 
 /* ---------- render ---------- */
 function render(){if(!S.ready||!EU)return;const v=location.hash.slice(1)||'painel';
-  if(v==='painel')rPainel();else if(v==='fornecedores')rLista();else if(v==='cotacoes'&&ESCREVE())rCot();else if(v==='ensinar'&&ESCREVE())rK();else if(v==='usuarios'&&pode('admin'))rUsers();else if(v==='produto')rProduto();else if(v==='compras'&&ESCREVE())rCompras()}
+  if(v==='painel')rPainel();else if(v==='fornecedores')rLista();else if(v==='cotacoes'&&ESCREVE())rCot();else if(v==='ensinar'&&ESCREVE())rK();else if(v==='usuarios'&&pode('admin'))rUsers();else if(v==='produto')rProduto();else if(v==='compras'&&ESCREVE())rCompras();else if(v==='projetos'&&ESCREVE())rProjetos()}
 function bars(pairs,max){max=max||Math.max(1,...pairs.map(p=>p[1]));return pairs.map(([k,n])=>`<div class="bar"><span title="${esc(k)}">${esc(k)}</span><i style="width:${Math.max(2,n/max*100)}%"></i><em>${n}</em></div>`).join('')}
 function fillSelects(){const o=(v,t)=>`<option value="${esc(v)}">${esc(t)}</option>`;
   const catOpts=o('','Todas as categorias')+o('__sem','Sem categoria')+[...new Set(CATS.map(c=>c[1]))].map(a=>`<optgroup label="${esc(a)}">${CATS.filter(c=>c[1]===a).map(c=>o(c[0],c[0])).join('')}</optgroup>`).join('');$('#fcat').innerHTML=catOpts;$('#dCat').innerHTML=catOpts;$('#dUf').innerHTML=o('','Todos os estados')+UFS.map(u=>o(u,u)).join('');$('#dSt').innerHTML=o('','Todos os status')+STATUS.map(x=>o(x,x)).join('');
@@ -210,15 +210,22 @@ async function lerArquivo(f){const ext=(f.name.match(/\.([^.]+)$/)||[])[1]?.toLo
   if(['png','jpg','jpeg','webp'].includes(ext))return lerPorIA(f,await f.arrayBuffer());
   if(ext==='msg')throw new Error('e-mail do Outlook (.msg): no Outlook use Arquivo → Salvar como → .eml ou imprima em PDF');
   return f.text()}
-async function anexar(files){files=[...files];if(!files.length)return;const msg=$('#eMsg');let ok=0;
+let eAnexos=[];
+document.addEventListener('click',e=>{const b=e.target.closest('[data-arqk]');if(b){e.preventDefault();abrirArquivo(b.dataset.arqk)}});
+async function anexar(files){files=[...files];if(!files.length)return;const msg=$('#eMsg');
   for(const f of files){msg.innerHTML=`<span class="spin"></span> Lendo ${esc(f.name)}…`;
-    try{const t=(await lerArquivo(f)).trim();if(!t){toast(`${f.name}: não encontrei texto no arquivo.`);continue}
-      const ta=$('#eTxt');ta.value=(ta.value.trim()?ta.value.trim()+'\n\n':'')+`=== Arquivo: ${f.name} ===\n`+t;ok++;
-      if(!$('#eTit').value)$('#eTit').value=f.name.replace(/\.[^.]+$/,'')}catch(e){toast(`${f.name}: ${e.message}`)}}
-  const n=$('#eTxt').value.length;msg.textContent=ok?`${ok} arquivo(s) anexado(s). Confira o texto e clique em Analisar.${n>60000?' O conteúdo está grande: a IA analisa os primeiros 60 mil caracteres.':''}`:''}
+    try{let sea=false;if(/\.(xlsx|xls|xlsm)$/i.test(f.name)){try{sea=!!lerPlanilhaSEA(XLSX.read(await f.arrayBuffer(),{type:'array'}))}catch(_){}}
+      const t=(await lerArquivo(f)).trim();if(!t){toast(`${f.name}: não encontrei texto no arquivo.`);continue}
+      eAnexos.push({f,texto:t,sea});if(!$('#eTit').value)$('#eTit').value=f.name.replace(/\.[^.]+$/,'')}catch(e){toast(`${f.name}: ${e.message}`)}}
+  msg.textContent='';rAnexos()}
+function rAnexos(){const n=eAnexos.reduce((s,a)=>s+a.texto.length,0);
+  $('#eAnx').innerHTML=eAnexos.map((a,i)=>`<span class="chip" title="${esc(a.f.name)}">📄 ${esc(a.f.name.length>42?a.f.name.slice(0,40)+'…':a.f.name)} <span style="font-weight:400;opacity:.75">lido ✓</span><button class="x" data-anx="${i}" aria-label="Tirar ${esc(a.f.name)}" style="border:0;background:transparent;cursor:pointer;color:inherit;font-size:14px;min-height:28px;min-width:28px">✕</button></span>`).join(' ')
+   +(eAnexos.some(a=>a.sea)?`<p class="note" style="margin-top:8px">Uma planilha parece ser <b>Planilha SEA de projeto</b>. Para comparar venda e custo, importe em <a href="#projetos">Projetos</a>; aqui ela vira só conhecimento para a IA.</p>`:'')
+   +(n>60000?'<p class="note">Os anexos são grandes: a IA analisa os primeiros 60 mil caracteres.</p>':'')}
+$('#eAnx').addEventListener('click',e=>{const b=e.target.closest('[data-anx]');if(!b)return;eAnexos.splice(+b.dataset.anx,1);rAnexos()});
 $('#eFile').addEventListener('change',async e=>{await anexar(e.target.files);e.target.value=''});
 {const z=$('#eTxt');['dragover','dragenter'].forEach(ev=>z.addEventListener(ev,e=>{e.preventDefault();z.classList.add('drop')}));['dragleave','drop'].forEach(ev=>z.addEventListener(ev,()=>z.classList.remove('drop')));z.addEventListener('drop',e=>{e.preventDefault();if(e.dataTransfer.files.length)anexar(e.dataTransfer.files)})}
-$('#eGo').addEventListener('click',async()=>{const txt=$('#eTxt').value.trim();if(txt.length<20)return $('#eMsg').textContent='Cole o conteúdo antes de analisar.';const b=$('#eGo');b.disabled=true;$('#eMsg').innerHTML='<span class="spin"></span> Analisando…';
+$('#eGo').addEventListener('click',async()=>{const nota=$('#eTxt').value.trim();const txt=[nota,...eAnexos.map(a=>`=== Arquivo: ${a.f.name} ===\n${a.texto}`)].filter(Boolean).join('\n\n');if(txt.length<20)return $('#eMsg').textContent='Anexe um arquivo ou escreva o conteúdo antes de analisar.';const b=$('#eGo');b.disabled=true;$('#eMsg').innerHTML='<span class="spin"></span> Analisando…';
   try{const r=await fn('ia-ensinar',{acao:'analisar',tipo:$('#eTipo').value,texto:txt});lastE={txt,r:r.resultado};rE(r.resultado);$('#eMsg').textContent=''}catch(e){$('#eMsg').textContent=e.message}finally{b.disabled=false}});
 function rE(r){const fl=r.fornecedores||[],it=(r.itens||[]).filter(i=>i&&i.item),cam=$('#eTipo').value.startsWith('Orçamento')?'Cotado':'Estimado';
   $('#eOut').innerHTML=`<div class="panel" style="display:grid;gap:12px"><label class="f">Resumo<textarea id="r_res" style="min-height:90px">${esc(r.resumo||'')}</textarea></label><label class="f">Tags (separe por vírgula)<input type="text" id="r_tags" value="${esc((r.tags||[]).join(', '))}"></label>
@@ -230,8 +237,9 @@ $('#eOut').addEventListener('click',async e=>{if(e.target.id!=='r_ok'||!lastE)re
   const fids=[...new Set([...(r.fornecedores||[]).map(x=>x.id),...(r.itens||[]).map(i=>i.fornecedorId)].filter(id=>S.F.has(id)))];
   const itens=(r.itens||[]).filter(i=>i&&i.item);const dados={tipo:$('#eTipo').value,titulo:$('#eTit').value.trim()||cut(r.resumo,90),job:$('#eJob').value.trim(),cliente:$('#eCli').value.trim(),resumo:$('#r_res').value.trim(),tags:$('#r_tags').value.split(',').map(s=>s.trim()).filter(Boolean),fornecedores:fids,aprendizados:$('#r_apr').value.split('\n').map(s=>s.trim()).filter(Boolean),itens};
   const cam=$('#r_cam')?.value;const cots=$('#r_salvaQ')?.checked?itens.map(i=>({...i,camada:cam})):[];
-  try{const x=await fn('ia-ensinar',{acao:'salvar',dados,texto:lastE.txt,cotacoes:cots});toast(`Salvo na base de ensino${x.cotacoes?` e ${x.cotacoes} cotação(ões) registrada(s)`:''}.`);$('#eOut').innerHTML='<div class="empty">Salvo. Cole o próximo conteúdo.</div>';$('#eTxt').value='';$('#eTit').value='';lastE=null;await carregar()}catch(err){toast(err.message);e.target.disabled=false}});
-function kItem(x){return `<details style="border-bottom:1px solid var(--line);padding:8px 0"><summary style="cursor:pointer"><b>${esc(x.titulo||x.tipo)}</b> <span class="meta">· ${esc(x.tipo)} · ${esc(fmtD(x.data))}${x.job?' · '+esc(x.job):''}${x.cliente?' · '+esc(x.cliente):''}</span></summary><p style="margin:8px 0">${esc(x.resumo||'')}</p>${(x.tags||[]).length?`<div class="tags">${x.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>`:''}${(x.fornecedores||[]).length?`<p class="meta">Fornecedores: ${esc(x.fornecedores.map(nome).join(', '))}</p>`:''}${(x.aprendizados||[]).length?`<ul style="margin:6px 0;padding-left:18px">${x.aprendizados.map(a=>`<li>${esc(a)}</li>`).join('')}</ul>`:''}</details>`}
+  try{const arquivos=[];for(const a of eAnexos){try{arquivos.push({nome:a.f.name,path:await subirArquivo('ensino',a.f)})}catch(err){toast(err.message)}}if(arquivos.length)dados.arquivos=arquivos;
+    const x=await fn('ia-ensinar',{acao:'salvar',dados,texto:lastE.txt,cotacoes:cots.map(c=>arquivos[0]?{...c,arquivo:arquivos[0].path}:c)});toast(`Salvo na base de ensino${x.cotacoes?` e ${x.cotacoes} cotação(ões) registrada(s)`:''}.`);$('#eOut').innerHTML='<div class="empty">Salvo. Anexe ou escreva o próximo conteúdo.</div>';$('#eTxt').value='';$('#eTit').value='';eAnexos=[];rAnexos();lastE=null;await carregar()}catch(err){toast(err.message);e.target.disabled=false}});
+function kItem(x){return `<details style="border-bottom:1px solid var(--line);padding:8px 0"><summary style="cursor:pointer"><b>${esc(x.titulo||x.tipo)}</b> <span class="meta">· ${esc(x.tipo)} · ${esc(fmtD(x.data))}${x.job?' · '+esc(x.job):''}${x.cliente?' · '+esc(x.cliente):''}</span></summary>${(x.arquivos||[]).length&&ESCREVE()?`<div class="row" style="gap:6px;margin-top:6px">${x.arquivos.map(f=>`<button class="btn min" data-arqk="${esc(f.path)}" style="min-height:30px;padding:2px 10px">📄 ${esc(f.nome)}</button>`).join('')}</div>`:''}<p style="margin:8px 0">${esc(x.resumo||'')}</p>${(x.tags||[]).length?`<div class="tags">${x.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>`:''}${(x.fornecedores||[]).length?`<p class="meta">Fornecedores: ${esc(x.fornecedores.map(nome).join(', '))}</p>`:''}${(x.aprendizados||[]).length?`<ul style="margin:6px 0;padding-left:18px">${x.aprendizados.map(a=>`<li>${esc(a)}</li>`).join('')}</ul>`:''}</details>`}
 function rK(){const q=low($('#kq').value).split(/\s+/).filter(Boolean);const r=S.K.filter(x=>!q.length||(h=>q.every(w=>h.includes(w)))(low([x.titulo,x.resumo,x.job,x.cliente,(x.tags||[]).join(' ')].join(' '))));$('#kList').innerHTML=r.length?r.map(kItem).join(''):'<div class="empty">Nenhum registro ainda.</div>'}
 
 /* ---------- usuários ---------- */
@@ -531,6 +539,176 @@ $('#cFile').addEventListener('change',async e=>{const file=e.target.files[0];e.t
     for(let i=0;i<rows.length;i+=200){const{error}=await sb.from('cotacoes').insert(rows.slice(i,i+200));if(error)throw error}
     m.textContent=`${rows.length} cotação(ões) importada(s) de ${file.name}${fora?`; ${fora} com fornecedor fora da base (ficaram com o nome digitado)`:''}.`;await carregar()}
   catch(err){m.textContent='Falhou: '+erroTxt(err)}});
+
+/* ---------- projetos (planilhas SEA) ---------- */
+S.P=[];
+const PSTATUS=['Aprovado','Executado','Apresentado','Reprovado'];
+const nBR=v=>{if(v==null||v==='')return null;if(typeof v==='number')return isFinite(v)?v:null;let s=String(v).replace(/R\$|\s/g,'').replace(/%$/,'');if(!s||s==='-'||s==='–')return 0;
+  if(/,\d{1,2}$/.test(s))s=s.replace(/\./g,'').replace(',','.');else s=s.replace(/,/g,'');const n=Number(s);return isNaN(n)?null:n};
+const pct=v=>{const n=nBR(v);if(n==null)return null;return typeof v==='string'&&/%/.test(v)?n/100:n>1?n/100:n};
+const safeName=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^\w.\-]+/g,'_').slice(-120);
+async function subirArquivo(pasta,f){const path=`${pasta}/${Date.now()}_${safeName(f.name)}`;const{error}=await sb.storage.from('arquivos').upload(path,f,{upsert:false,contentType:f.type||undefined});if(error)throw new Error('Arquivo não foi guardado: '+error.message);return path}
+async function abrirArquivo(path){const{data,error}=await sb.storage.from('arquivos').createSignedUrl(path,300);if(error)return toast('Não consegui abrir o arquivo: '+error.message);window.open(data.signedUrl,'_blank','noopener')}
+
+/* Lê a "Planilha SEA" sem IA: cabeçalho (cliente, projeto, equipe, honorário, impostos) e linhas por grupo. */
+function lerPlanilhaSEA(wb){
+  for(const nomeAba of wb.SheetNames){const ws=wb.Sheets[nomeAba];
+    const F=XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:''}),R=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null});
+    const L=c=>low(c).replace(/\s+/g,' ').trim();
+    let h=-1;for(let i=0;i<Math.min(F.length,80);i++){const r=F[i].map(L);if(r.some(c=>c.includes('valor unit'))&&r.some(c=>c.startsWith('quant'))){h=i;break}}
+    if(h<0)continue;
+    const H=F[h].map(L),H2=(F[h+1]||[]).map(L);const col=(...ks)=>{for(const k of ks){let j=H.findIndex(c=>c.includes(k));if(j<0)j=H2.findIndex(c=>c.includes(k));if(j>=0)return j}return -1};
+    const C={fat:col('faturamento'),qt:col('quant'),per:col('periodo','diaria'),vu:col('valor unit'),vt:col('valor total'),hon:col('honorario'),enc:col('encargo','imposto'),tot:col('total com','total final','total geral'),comp:col('comprado'),forn:col('fornecedor')};
+    const esq=Math.min(...[C.fat,C.qt,C.vu].filter(j=>j>=0));
+    /* cabeçalho */
+    const info={};let honor=null,imposto=null,planej=null;
+    for(let i=0;i<h;i++)for(let j=0;j<F[i].length;j++){const t=String(F[i][j]||'').trim();if(!t)continue;
+      const m=t.match(/^([^:]{2,40}):\s*(.+)$/);if(m)info[m[1].trim()]=m[2].trim();
+      const lt=L(t),abaixo=()=>{for(let k=i+1;k<Math.min(h,i+4);k++){const v=R[k]?.[j];if(v!=null&&v!=='')return pct(typeof v==='number'?v:F[k][j])}return null};
+      if(lt.includes('honorario')&&lt.includes('aplic'))honor=abaixo();else if(lt.includes('imposto')&&lt.includes('aplic'))imposto=abaixo();else if(lt==='planejamento')planej=abaixo()}
+    const pega=(...ks)=>{for(const[k,v]of Object.entries(info))if(ks.some(x=>L(k).startsWith(x)))return v;return ''};
+    /* linhas */
+    const itens=[];let grupo='',gNum='',totalPlan=null;
+    for(let i=h+1;i<F.length;i++){const f=F[i],r=R[i]||[];if(!f||!f.some(c=>String(c).trim()))continue;
+      const esqT=f.slice(0,esq).map(c=>String(c).trim()).filter(Boolean);const num=k=>C[k]>=0?nBR(r[C[k]]??f[C[k]]):null;
+      if(esqT.some(c=>L(c)==='total')){totalPlan={vt:num('vt'),hon:num('hon'),enc:num('enc'),tot:num('tot')};continue}
+      const nIdx=esqT.findIndex(c=>/^\d+(\.\d+)+$/.test(c));const fat=C.fat>=0?String(f[C.fat]??'').trim():'';const qt=num('qt'),vu=num('vu');
+      if(nIdx<0&&!fat&&vu==null){const g=esqT.filter(c=>!/^\d+$/.test(c));if(g.length){grupo=g.sort((a,b)=>b.length-a.length)[0];gNum=esqT.find(c=>/^\d+$/.test(c))||''}continue}
+      if(nIdx<0&&!fat)continue;
+      const textos=esqT.filter((c,k)=>k!==nIdx&&!/^\d+$/.test(c));let categoria='',descricao='';
+      if(textos.length>=2){categoria=textos[0];descricao=textos.slice(1).join(' — ')}else descricao=textos[0]||'';
+      const vt=num('vt');
+      itens.push({n:nIdx>=0?esqT[nIdx]:String(itens.length+1),grupo,gNum,categoria,descricao,faturamento:fat,quant:qt,periodo:num('per'),vUnit:vu,vTotal:vt,honorarios:num('hon'),encargos:num('enc'),totalCliente:num('tot'),compradoPor:C.comp>=0?String(f[C.comp]??'').trim():'',fornecedorPlan:C.forn>=0?String(f[C.forn]??'').trim():'',incluido:(qt||0)>0||(vt||0)>0})}
+    if(!itens.length)continue;
+    const inc=itens.filter(x=>x.incluido),soma=k=>inc.reduce((s,x)=>s+(x[k]||0),0);
+    const dt=pega('data de apres','data');const md=dt.match(/(\d{2})\/(\d{2})\/(\d{4})/);
+    return {aba:nomeAba,cliente:pega('cliente'),projeto:pega('projeto'),dados:{praca:pega('praca'),periodo:pega('periodo'),dataApresentacao:md?`${md[3]}-${md[2]}-${md[1]}`:'',
+      equipe:Object.fromEntries(Object.entries(info).filter(([k])=>!/^(cliente|projeto|praca|praça|periodo|período|data)/i.test(low(k)))),honorario:honor,imposto:imposto,planejamento:planej,
+      totais:{venda:soma('vTotal'),honorarios:soma('honorarios'),encargos:soma('encargos'),cliente:soma('totalCliente')},totalPlanilha:totalPlan,linhas:itens.length,incluidas:inc.length},itens}}
+  return null}
+
+let pPrev=[],pBusca='',pFiltro='',pTermo='';
+$('#pFile').addEventListener('change',async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;$('#pMsg').innerHTML='<span class="spin"></span> Lendo planilhas…';
+  for(const f of fs){try{const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});const p=lerPlanilhaSEA(wb);
+      if(!p){pPrev.push({f,erro:'Não encontrei a tabela da Planilha SEA (colunas QUANT e VALOR UNIT).'});continue}
+      const job=(f.name.match(/\b(SEA[-_ ]?\d{3,6})\b/i)||[])[1]||'';const ver=(f.name.match(/[_ ]V(\d{1,2})[_ .]/i)||[])[1]||'';
+      const dup=S.P.find(x=>low(x.cliente)===low(p.cliente)&&low(x.projeto)===low(p.projeto));
+      pPrev.push({f,p,job:job.toUpperCase().replace(/[_ ]/,'-'),versao:ver,status:'Aprovado',dup})}catch(err){pPrev.push({f,erro:err.message})}}
+  $('#pMsg').textContent='';rProjPrev()});
+function rProjPrev(){const b=$('#pPrev');if(!pPrev.length){b.innerHTML='';return}
+  const ok=pPrev.filter(x=>x.p).length;
+  b.innerHTML=`<div class="cardbox" style="margin-bottom:16px"><h3>Conferir antes de salvar (${pPrev.length})</h3><div class="scroll"><table class="stack"><thead><tr><th>Arquivo</th><th>Cliente / projeto</th><th>Linhas</th><th class="n">Venda (sem honorário e impostos)</th><th class="n">Total ao cliente</th><th>Código do job</th><th>Situação</th><th></th></tr></thead><tbody>
+   ${pPrev.map((x,i)=>x.erro?`<tr><td>${esc(x.f.name)}</td><td colspan="6" style="color:var(--bad)">${esc(x.erro)}</td><td><button class="btn min" data-prm="${i}">Tirar</button></td></tr>`:
+    `<tr><td>${esc(x.f.name)}${x.versao?`<div class="meta">versão ${esc(x.versao)}</div>`:''}</td><td><b>${esc(x.p.cliente||'(sem cliente)')}</b><div class="meta">${esc(x.p.projeto||'')}${x.p.dados.dataApresentacao?' · '+esc(fmtD(x.p.dados.dataApresentacao)):''}</div>${x.dup?`<div class="meta" style="color:var(--warn)">Já existe um projeto com esse cliente e nome${x.dup.dados?.versao?` (versão ${esc(x.dup.dados.versao)})`:''}.</div>`:''}</td>
+     <td>${x.p.dados.incluidas} de ${x.p.dados.linhas}<div class="meta">com quantidade</div></td><td class="n">${esc(brl(x.p.dados.totais.venda))}</td><td class="n">${esc(brl(x.p.dados.totais.cliente))}${x.p.dados.totalPlanilha?.tot!=null&&Math.abs(x.p.dados.totalPlanilha.tot-x.p.dados.totais.cliente)>1?`<div class="meta" style="color:var(--warn)">planilha diz ${esc(brl(x.p.dados.totalPlanilha.tot))}</div>`:''}</td>
+     <td><input type="text" data-pjob="${i}" value="${esc(x.job)}" placeholder="SEA-0000" style="max-width:130px"></td><td><select data-pst="${i}">${PSTATUS.map(s=>`<option${s===x.status?' selected':''}>${s}</option>`).join('')}</select></td><td><button class="btn min" data-prm="${i}">Tirar</button></td></tr>`).join('')}</tbody></table></div>
+   <div class="row" style="margin-top:12px"><button class="btn" id="pSalvar" ${ok?'':'disabled'}>Salvar ${ok} projeto(s)</button><button class="btn min" id="pCancel">Cancelar</button><span class="note">O arquivo original fica guardado e pode ser baixado depois.</span></div></div>`}
+$('#pPrev').addEventListener('input',e=>{const i=e.target.dataset.pjob;if(i!=null)pPrev[i].job=e.target.value.trim()});
+$('#pPrev').addEventListener('change',e=>{const i=e.target.dataset.pst;if(i!=null)pPrev[i].status=e.target.value});
+$('#pPrev').addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.prm!=null){pPrev.splice(+t.dataset.prm,1);return rProjPrev()}
+  if(t.id==='pCancel'){pPrev=[];return rProjPrev()}
+  if(t.id==='pSalvar'){t.disabled=true;let n=0;
+    for(const x of pPrev.filter(x=>x.p)){$('#pMsg').innerHTML=`<span class="spin"></span> Salvando ${esc(x.f.name)}…`;
+      try{const path=await subirArquivo('projetos',x.f);
+        const{data,error}=await sb.from('projetos').insert({job:x.job,cliente:x.p.cliente,projeto:x.p.projeto,status:x.status,dados:{...x.p.dados,versao:x.versao,aba:x.p.aba},itens:x.p.itens,arquivo:path,arquivo_nome:x.f.name,criado_por:EU.id}).select('id').single();
+        if(error)throw error;n++;ensinarProjeto({...x.p,id:data.id,job:x.job,status:x.status}).catch(()=>{});x.salvo=true}catch(err){toast(`${x.f.name}: ${erroTxt(err)}`)}}
+    pPrev=pPrev.filter(x=>!x.salvo);$('#pMsg').textContent=n?`${n} projeto(s) salvo(s).`:'';rProjPrev();await carregar()}});
+/* o projeto também entra na base de ensino, para a IA usar nas sugestões */
+async function ensinarProjeto(p){const inc=p.itens.filter(x=>x.incluido);
+  const resumo=`Projeto ${p.status.toLowerCase()} da SEA para ${p.cliente}: ${p.projeto}${p.dados.praca?' em '+p.dados.praca:''}. Itens: ${inc.map(x=>`${x.categoria?x.categoria+': ':''}${String(x.descricao).slice(0,90)} (${x.quant??''})`).join('; ').slice(0,1500)}`;
+  await fn('ia-ensinar',{acao:'salvar',texto:resumo,dados:{tipo:'Projeto SEA',titulo:`${p.cliente} · ${p.projeto}`,job:p.job,cliente:p.cliente,resumo,tags:[...new Set(inc.map(x=>x.categoria).filter(Boolean))],fornecedores:[],aprendizados:[],projetoId:p.id}})}
+
+/* custos lançados para um projeto (orçamentos de fornecedores) */
+const cotsProj=id=>S.Q.filter(x=>x.projetoId===id);
+function custoLinha(id,n){const l=cotsProj(id).filter(x=>x.linha===n);const tot=x=>{const v=vUnit(x);return x.valorTotal??(v!=null&&x.quantidade?v*x.quantidade:null)};
+  const real=l.filter(x=>CUSTO.includes(x.camada));if(real.length)return{v:real.reduce((s,x)=>s+(tot(x)||0),0),tipo:'contratado',forn:[...new Set(real.map(x=>x.fornecedorId?nome(x.fornecedorId):x.fornecedorNome))].join(', '),n:l.length};
+  const cot=l.filter(x=>x.camada==='Cotado'||x.camada==='Estimado').map(x=>({x,v:tot(x)})).filter(o=>o.v!=null).sort((a,b)=>a.v-b.v);
+  return cot.length?{v:cot[0].v,tipo:'menor cotado',forn:cot[0].x.fornecedorId?nome(cot[0].x.fornecedorId):cot[0].x.fornecedorNome,n:l.length}:{v:null,n:0}}
+function resumoProj(p){let custo=0,venda=0,cobre=0;for(const it of p.itens.filter(x=>x.incluido)){const c=custoLinha(p.id,it.n);if(c.v!=null){custo+=c.v;venda+=it.vTotal||0;cobre++}}return{custo,vendaCoberta:venda,cobre,margem:cobre?venda-custo:null}}
+
+function rProjetos(){if(!$('#pLista'))return;
+  const T=tok(pBusca);const l=S.P.filter(p=>(!pFiltro||p.status===pFiltro)&&(!T.length||T.every(w=>temTok([p.cliente,p.projeto,p.job,p.dados?.praca].join(' '),w))));
+  const tot=k=>l.reduce((s,p)=>s+(p.dados?.totais?.[k]||0),0);
+  $('#pLista').innerHTML=!S.P.length?'<div class="empty">Nenhum projeto ainda. Use “Importar planilhas de projeto” acima: pode escolher várias de uma vez.</div>':
+   `<div class="stats" style="margin-bottom:12px"><div class="stat"><b>${l.length}</b><span>projetos</span></div><div class="stat"><b>${esc(brl(tot('venda')))}</b><span>venda (sem honorário e impostos)</span></div><div class="stat"><b>${esc(brl(tot('honorarios')))}</b><span>honorários</span></div><div class="stat"><b>${esc(brl(tot('cliente')))}</b><span>total faturado ao cliente</span></div></div>
+   <div class="scroll"><table class="stack"><thead><tr><th>Cliente / projeto</th><th>Job</th><th>Data</th><th>Situação</th><th class="n">Venda</th><th class="n">Total ao cliente</th><th class="n">Custo lançado</th><th class="n">Margem</th></tr></thead><tbody>
+   ${l.map(p=>{const r=resumoProj(p);return `<tr data-pj="${esc(p.id)}" style="cursor:pointer"><td><b>${esc(p.cliente)}</b><div class="meta">${esc(p.projeto)}${p.dados?.versao?' · V'+esc(p.dados.versao):''}</div></td><td>${esc(p.job||'')}</td><td>${esc(fmtD(p.dados?.dataApresentacao||p.criadoEm))}</td><td><span class="st ${p.status==='Reprovado'?'x':p.status==='Apresentado'?'v':'h'}">${esc(p.status)}</span></td><td class="n">${esc(brl(p.dados?.totais?.venda))}</td><td class="n">${esc(brl(p.dados?.totais?.cliente))}</td><td class="n">${r.cobre?esc(brl(r.custo))+`<div class="meta">${r.cobre} de ${p.dados?.incluidas||0} linhas</div>`:'<span class="meta">sem orçamento</span>'}</td><td class="n">${r.margem!=null?`${esc(brl(r.margem))}<div class="meta">${r.vendaCoberta?Math.round(r.margem/r.vendaCoberta*100):0}% nas linhas com custo</div>`:''}</td></tr>`}).join('')}</tbody></table></div>`;
+  rProjComp()}
+$('#pq').addEventListener('input',e=>{pBusca=e.target.value;rProjetos()});
+$('#pst').addEventListener('change',e=>{pFiltro=e.target.value;rProjetos()});
+$('#pLista').addEventListener('click',e=>{const tr=e.target.closest('tr[data-pj]');if(tr)abrirProj(tr.dataset.pj)});
+
+/* comparar um item entre projetos (venda) e com os custos dos fornecedores */
+$('#pComp').addEventListener('keydown',e=>{if(e.key==='Enter'){pTermo=e.target.value.trim();rProjComp()}});
+$('#pCompIr').addEventListener('click',()=>{pTermo=$('#pComp').value.trim();rProjComp()});
+function rProjComp(){const o=$('#pCompOut');if(!pTermo){o.innerHTML='';return}const T=tok(pTermo);
+  const linhas=[];for(const p of S.P)for(const it of p.itens)if(it.incluido&&T.every(w=>temTok([it.categoria,it.descricao,it.grupo].join(' '),w)))linhas.push({p,it,c:custoLinha(p.id,it.n)});
+  if(!linhas.length){o.innerHTML=`<div class="empty">Nenhuma linha de projeto com “${esc(pTermo)}”.</div>`;return}
+  const us=linhas.map(x=>x.it.vUnit).filter(v=>v!=null&&v>0);const med=us.length?us.reduce((s,v)=>s+v,0)/us.length:null;
+  const ult=[...linhas].sort((a,b)=>String(b.p.dados?.dataApresentacao||b.p.criadoEm).localeCompare(String(a.p.dados?.dataApresentacao||a.p.criadoEm)))[0];
+  o.innerHTML=`<div class="cardbox" style="margin-top:16px"><h3>“${esc(pTermo)}” em ${linhas.length} linha(s) de projeto</h3>
+   <div class="stats" style="margin:12px 0"><div class="stat ok"><b>${esc(brl(us.length?Math.min(...us):null))}</b><span>menor venda unitária</span></div><div class="stat"><b>${esc(brl(med))}</b><span>venda unitária média</span></div><div class="stat"><b>${esc(brl(us.length?Math.max(...us):null))}</b><span>maior venda unitária</span></div><div class="stat"><b>${esc(brl(ult.it.vUnit))}</b><span>último projeto · ${esc(ult.p.cliente)}</span></div></div>
+   <div class="scroll"><table class="stack"><thead><tr><th>Projeto</th><th>Linha</th><th>Descrição</th><th class="n">Qtde</th><th class="n">Venda unit.</th><th class="n">Venda total</th><th class="n">Custo</th><th class="n">Margem</th></tr></thead><tbody>
+   ${linhas.map(({p,it,c})=>`<tr data-pj="${esc(p.id)}" style="cursor:pointer"><td><b>${esc(p.cliente)}</b><div class="meta">${esc(p.projeto)} · ${esc(fmtD(p.dados?.dataApresentacao))}</div></td><td>${esc(it.n)}<div class="meta">${esc(it.categoria)}</div></td><td>${esc(String(it.descricao).slice(0,140))}${String(it.descricao).length>140?'…':''}</td><td class="n">${esc(it.quant??'')}</td><td class="n">${esc(brl(it.vUnit))}</td><td class="n">${esc(brl(it.vTotal))}</td><td class="n">${c.v!=null?esc(brl(c.v))+`<div class="meta">${esc(c.tipo)} · ${esc(c.forn||'')}</div>`:''}</td><td class="n">${c.v!=null&&it.vTotal?`${esc(brl(it.vTotal-c.v))}<div class="meta">${Math.round((it.vTotal-c.v)/it.vTotal*100)}%</div>`:''}</td></tr>`).join('')}</tbody></table></div>
+   <p class="note">Venda = valor da planilha SEA antes de honorário e impostos. Custo = orçamento contratado do fornecedor para a linha ou, se ainda não houver, o menor cotado.</p></div>`}
+$('#pCompOut').addEventListener('click',e=>{const tr=e.target.closest('tr[data-pj]');if(tr)abrirProj(tr.dataset.pj)});
+
+/* ficha do projeto */
+let pCur=null,pArm=null,pOrc=null;
+function abrirProj(id){pCur=id;pArm=null;pOrc=null;cur=null;$('#ov').classList.add('on');rProjFicha()}
+function rProjFicha(){const p=S.P.find(x=>x.id===pCur);if(!p)return closeOv();const d=p.dados||{},t=d.totais||{},r=resumoProj(p);
+  const grupos=new Map();for(const it of p.itens)(grupos.get(it.grupo)||grupos.set(it.grupo,[]).get(it.grupo)).push(it);
+  const cots=cotsProj(p.id);const pctx=v=>v==null?'—':(v*100).toLocaleString('pt-BR',{maximumFractionDigits:2})+'%';
+  $('#mod').innerHTML=`<div class="mhead"><div><h2>${esc(p.cliente)} · ${esc(p.projeto)}</h2><div style="opacity:.85;font-size:13px;margin-top:4px">${esc([p.job,d.praca,d.periodo&&'Período: '+d.periodo,d.dataApresentacao&&'Apresentado em '+fmtD(d.dataApresentacao),d.versao&&'Versão '+d.versao].filter(Boolean).join(' · '))}</div></div><button class="x" aria-label="Fechar">✕</button></div><div class="mbody">
+   <div class="row" style="justify-content:space-between;margin-bottom:12px"><div class="row"><label class="f" style="margin:0">Situação<select id="pjSt">${PSTATUS.map(s=>`<option${s===p.status?' selected':''}>${s}</option>`).join('')}</select></label><label class="f" style="margin:0">Código do job<input type="text" id="pjJob" value="${esc(p.job||'')}" style="max-width:140px"></label><button class="btn min" data-pa="salvar">Salvar</button></div>
+    <div class="row">${p.arquivo?`<button class="btn min" data-pa="baixar">Baixar planilha original</button>`:''}<label class="btn" style="display:inline-flex;align-items:center">📎 Anexar orçamento de fornecedor<input type="file" id="pjOrc" multiple accept=".pdf,.xlsx,.xls,.csv,.docx,.png,.jpg,.jpeg,.webp,.eml,.txt" hidden></label><button class="btn min" data-pa="excluir" style="color:var(--bad)">${pArm==='del'?'Confirmar exclusão':'Excluir projeto'}</button></div></div>
+   <div id="pjOrcBox"></div>
+   <div class="stats" style="margin-bottom:12px"><div class="stat"><b>${esc(brl(t.venda))}</b><span>venda (sem honorário e impostos)</span></div><div class="stat"><b>${esc(brl(t.honorarios))}</b><span>honorários ${pctx(d.honorario)}</span></div><div class="stat"><b>${esc(brl(t.encargos))}</b><span>impostos ${pctx(d.imposto)}</span></div><div class="stat"><b>${esc(brl(t.cliente))}</b><span>total ao cliente</span></div>
+    <div class="stat"><b>${r.cobre?esc(brl(r.custo)):'—'}</b><span>custo de fornecedores${r.cobre?` (${r.cobre} de ${d.incluidas} linhas)`:''}</span></div><div class="stat ${r.margem!=null?(r.margem>=0?'ok':'bad'):''}"><b>${r.margem!=null?esc(brl(r.margem)):'—'}</b><span>${r.margem!=null?`margem ${r.vendaCoberta?Math.round(r.margem/r.vendaCoberta*100):0}% nas linhas com custo`:'anexe orçamentos para ver a margem'}</span></div></div>
+   ${[...grupos].map(([g,its])=>`<h3 style="margin:14px 0 6px">${esc(g||'Itens')}</h3><div class="scroll"><table class="stack"><thead><tr><th>Linha</th><th>Descrição</th><th class="n">Qtde</th><th class="n">Venda unit.</th><th class="n">Venda total</th><th class="n">Total ao cliente</th><th class="n">Custo</th><th class="n">Margem</th></tr></thead><tbody>
+    ${its.map(it=>{const c=custoLinha(p.id,it.n);return `<tr${it.incluido?'':' style="opacity:.55"'}><td>${esc(it.n)}<div class="meta">${esc(it.categoria)}${it.faturamento?' · '+esc(it.faturamento):''}</div></td><td><details><summary>${esc(String(it.descricao).slice(0,90))}${String(it.descricao).length>90?'…':''}</summary><div class="meta" style="white-space:normal">${esc(it.descricao)}</div></details>${it.incluido?'':'<div class="meta">sem quantidade: não entrou no total</div>'}</td><td class="n">${esc(it.quant??'')}${it.periodo&&it.periodo!==1?`<div class="meta">× ${esc(it.periodo)}</div>`:''}</td><td class="n">${esc(brl(it.vUnit))}</td><td class="n">${esc(brl(it.vTotal))}</td><td class="n">${esc(brl(it.totalCliente))}</td><td class="n">${c.v!=null?esc(brl(c.v))+`<div class="meta">${esc(c.tipo)} · ${esc(c.forn||'')}</div>`:''}</td><td class="n">${c.v!=null&&it.vTotal?`${esc(brl(it.vTotal-c.v))}<div class="meta">${Math.round((it.vTotal-c.v)/it.vTotal*100)}%</div>`:''}</td></tr>`}).join('')}</tbody></table></div>`).join('')}
+   <h3 style="margin:18px 0 6px">Orçamentos de fornecedores deste projeto (${cots.length})</h3>
+   ${cots.length?`<div class="scroll"><table class="stack"><thead><tr><th>Linha</th><th>Fornecedor</th><th>Item</th><th class="n">Qtde</th><th class="n">Unitário</th><th class="n">Total</th><th>Situação</th><th></th></tr></thead><tbody>${[...cots].sort((a,b)=>String(a.linha).localeCompare(String(b.linha),'pt',{numeric:true})).map(x=>`<tr><td>${esc(x.linha||'—')}</td><td>${x.fornecedorId?esc(nome(x.fornecedorId)):esc(x.fornecedorNome||'')}<div class="meta">${esc(fmtD(x.data))}</div></td><td>${esc(x.item)}${x.especificacao?`<div class="meta">${esc(String(x.especificacao).slice(0,100))}</div>`:''}</td><td class="n">${esc(x.quantidade??'')}</td><td class="n">${esc(brl(vUnit(x)))}</td><td class="n">${esc(brl(x.valorTotal))}</td><td><span class="st ${CUSTO.includes(x.camada)?'h':'v'}">${esc(x.camada)}</span></td>
+    <td><div class="row" style="gap:6px;flex-wrap:nowrap">${x.arquivo?`<button class="btn min" data-pa="arq" data-path="${esc(x.arquivo)}" style="min-height:32px;padding:2px 8px">Arquivo</button>`:''}${CUSTO.includes(x.camada)?'':`<button class="btn min" data-pa="contratar" data-q="${esc(x._id)}" style="min-height:32px;padding:2px 8px">Aprovar</button>`}<button class="btn min" data-pa="delq" data-q="${esc(x._id)}" style="min-height:32px;padding:2px 8px;color:var(--bad)">${pArm===x._id?'Confirmar':'Excluir'}</button></div></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Nenhum orçamento ainda. Use “Anexar orçamento de fornecedor”: a IA lê o arquivo e liga cada item a uma linha da planilha.</div>'}
+   <p class="note" style="margin-top:10px">Linhas apagadas estão na planilha sem quantidade (opcionais não aprovados). Margem = venda da linha (antes de honorário e impostos) menos o custo do fornecedor; o honorário é receita adicional da agência.</p></div>`;
+  if(pOrc)rOrcRev()}
+$('#mod').addEventListener('change',async e=>{if(e.target.id!=='pjOrc')return;const fs=[...e.target.files];e.target.value='';if(fs.length)lerOrcamentos(fs)});
+$('#mod').addEventListener('click',async e=>{const t=e.target.closest('button[data-pa]');if(!t||!pCur)return;const p=S.P.find(x=>x.id===pCur);const a=t.dataset.pa;
+  try{
+  if(a==='baixar')return abrirArquivo(p.arquivo);
+  if(a==='arq')return abrirArquivo(t.dataset.path);
+  if(a==='salvar'){await grava(sb.from('projetos').update({status:$('#pjSt').value,job:$('#pjJob').value.trim(),atualizado_em:new Date().toISOString()}).eq('id',p.id),'Projeto atualizado.');return rProjFicha()}
+  if(a==='excluir'){if(pArm!=='del'){pArm='del';return rProjFicha()}pArm=null;if(p.arquivo)await sb.storage.from('arquivos').remove([p.arquivo]);await grava(sb.from('projetos').delete().eq('id',p.id),'Projeto excluído.');return closeOv()}
+  if(a==='contratar'){const q=S.Q.find(x=>x._id===t.dataset.q);const{_id,fornecedorId,criadoEm,...dados}=q;await grava(sb.from('cotacoes').update({dados:{...dados,camada:'Contratado'}}).eq('id',_id),'Marcado como contratado.');return rProjFicha()}
+  if(a==='delq'){if(pArm!==t.dataset.q){pArm=t.dataset.q;return rProjFicha()}pArm=null;await grava(sb.from('cotacoes').delete().eq('id',t.dataset.q),'Orçamento excluído.');return rProjFicha()}
+  if(a==='orcCancel'){pOrc=null;return rProjFicha()}
+  if(a==='orcSalvar')return salvarOrc(t)}catch(err){toast(erroTxt(err))}});
+
+/* orçamento de fornecedor: a IA lê e liga às linhas; a pessoa revisa */
+async function lerOrcamentos(fs){const p=S.P.find(x=>x.id===pCur);pOrc={lista:[]};const box=$('#pjOrcBox');
+  for(const f of fs){box.innerHTML=`<div class="panel"><span class="spin"></span> Lendo ${esc(f.name)}…</div>`;
+    try{const texto=(await lerArquivo(f)).trim();if(!texto)throw new Error('não encontrei texto no arquivo');
+      const r=await fn('ia-ensinar',{acao:'orcamento',texto,linhas:p.itens.map(it=>({n:it.n,categoria:it.categoria,descricao:String(it.descricao).slice(0,220),quant:it.quant}))});
+      pOrc.lista.push({f,r:r.resultado,camada:p.status==='Apresentado'?'Cotado':'Cotado'})}catch(err){toast(`${f.name}: ${err.message}`)}}
+  if(!pOrc.lista.length){pOrc=null;box.innerHTML='';return}rOrcRev()}
+function rOrcRev(){const p=S.P.find(x=>x.id===pCur);const box=$('#pjOrcBox');if(!box||!pOrc)return;
+  const optsL=sel=>`<option value="">— sem linha —</option>`+p.itens.map(it=>`<option value="${esc(it.n)}"${it.n===sel?' selected':''}>${esc(it.n)} · ${esc(String(it.descricao).slice(0,50))}</option>`).join('');
+  const optsF=sel=>`<option value="">— fornecedor fora da base —</option>`+[...S.F.values()].sort((a,b)=>a.nome.localeCompare(b.nome)).map(f=>`<option value="${esc(f.id)}"${f.id===sel?' selected':''}>${esc(f.nome)}</option>`).join('');
+  box.innerHTML=`<div class="cardbox" style="margin-bottom:14px;border:2px solid var(--co)"><h3>Revisar orçamento(s) antes de salvar</h3>${pOrc.lista.map((o,k)=>`<div style="margin-top:12px"><div class="row"><b>${esc(o.f.name)}</b>
+    <label class="f" style="margin:0">Fornecedor<select data-of="${k}">${optsF(o.r.fornecedorId)}</select></label>${o.r.fornecedorId?'':`<span class="meta">lido: ${esc(o.r.fornecedorNome||'?')}</span>`}
+    <label class="f" style="margin:0">Situação<select data-oc="${k}"><option${o.camada==='Cotado'?' selected':''}>Cotado</option><option${o.camada==='Contratado'?' selected':''} value="Contratado">Contratado (aprovado para execução)</option></select></label><label class="f" style="margin:0">Data<input type="date" data-od="${k}" value="${esc(o.r.data||new Date().toISOString().slice(0,10))}"></label></div>
+    <div class="scroll"><table class="stack"><thead><tr><th>Item no orçamento</th><th>Linha da planilha</th><th class="n">Qtde</th><th class="n">Unitário</th><th class="n">Total</th></tr></thead><tbody>${(o.r.itens||[]).map((it,j)=>`<tr><td><b>${esc(it.item)}</b>${it.especificacao?`<div class="meta">${esc(String(it.especificacao).slice(0,120))}</div>`:''}</td><td><select data-ol="${k}:${j}" style="max-width:260px">${optsL(it.linha)}</select></td><td class="n"><input type="number" step="any" data-oq="${k}:${j}" value="${esc(it.quantidade??'')}" style="max-width:80px"></td><td class="n"><input type="number" step="any" data-ou="${k}:${j}" value="${esc(it.valorUnitario??'')}" style="max-width:110px"></td><td class="n"><input type="number" step="any" data-ot="${k}:${j}" value="${esc(it.valorTotal??'')}" style="max-width:120px"></td></tr>`).join('')||'<tr><td colspan="5">A IA não encontrou itens com valor.</td></tr>'}</tbody></table></div>${o.r.condicoes?`<p class="note">Condições: ${esc(o.r.condicoes)}</p>`:''}</div>`).join('')}
+    <div class="row" style="margin-top:12px"><button class="btn" data-pa="orcSalvar">Salvar orçamento(s)</button><button class="btn min" data-pa="orcCancel">Cancelar</button><span class="note">Confira a linha de cada item: é ela que liga o custo à venda.</span></div></div>`}
+$('#mod').addEventListener('input',e=>{if(!pOrc)return;const d=e.target.dataset,v=e.target.value;
+  if(d.od!=null){pOrc.lista[+d.od].r.data=v;return}
+  for(const[key,campo]of[['oq','quantidade'],['ou','valorUnitario'],['ot','valorTotal']])if(d[key]!=null){const[k,j]=d[key].split(':').map(Number);pOrc.lista[k].r.itens[j][campo]=v===''?null:Number(v)}});
+$('#mod').addEventListener('change',e=>{if(!pOrc)return;const d=e.target.dataset;if(d.of!=null)pOrc.lista[+d.of].r.fornecedorId=e.target.value;if(d.oc!=null)pOrc.lista[+d.oc].camada=e.target.value;if(d.ol!=null){const[k,j]=d.ol.split(':').map(Number);pOrc.lista[k].r.itens[j].linha=e.target.value}});
+async function salvarOrc(b){const p=S.P.find(x=>x.id===pCur);b.disabled=true;let n=0;
+  for(const o of pOrc.lista){try{const path=await subirArquivo('orcamentos',o.f);const fid=o.r.fornecedorId||null;
+      const rows=(o.r.itens||[]).filter(it=>it.item&&(it.valorUnitario!=null||it.valorTotal!=null)).map(it=>({fornecedor_id:fid,criado_por:EU.id,dados:{projetoId:p.id,linha:it.linha||'',job:p.job||'',cliente:p.cliente,item:it.item,especificacao:it.especificacao||'',quantidade:it.quantidade,unidade:it.unidade||'',valorUnitario:it.valorUnitario,valorTotal:it.valorTotal,prazoDias:it.prazoDias??null,condicoes:o.r.condicoes||'',camada:o.camada,data:o.r.data||new Date().toISOString().slice(0,10),fornecedorNome:fid?'':(o.r.fornecedorNome||''),arquivo:path,origem:'orçamento: '+o.f.name}}));
+      if(rows.length){const{error}=await sb.from('cotacoes').insert(rows);if(error)throw error;n+=rows.length}}catch(err){toast(`${o.f.name}: ${erroTxt(err)}`)}}
+  pOrc=null;toast(`${n} item(ns) de orçamento salvo(s).`);await carregar();rProjFicha()}
 
 /* ---------- login ---------- */
 let modoAdmin=false;

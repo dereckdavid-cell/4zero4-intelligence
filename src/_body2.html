@@ -40,6 +40,7 @@
       <a href="#produto" data-v="produto" title="Buscar produto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span>Buscar produto</span></a>
       <a href="#briefing" data-v="briefing" data-p="admin materiais produtor" title="Briefing → fornecedor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2 2.2.8-2.2.8L19 21l-.8-2.2-2.2-.8 2.2-.8z"/></svg><span>Briefing → fornecedor</span></a>
       <a href="#compras" data-v="compras" data-p="admin materiais" title="Compras e custos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Compras e custos</span></a>
+      <a href="#projetos" data-v="projetos" data-p="admin materiais" title="Projetos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><path d="M8 13h8M8 16h5"/></svg><span>Projetos</span></a>
       <a href="#ensinar" data-v="ensinar" data-p="admin materiais" title="Ensinar a IA"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2z"/><path d="M4 19V5"/><path d="M9 8h6M9 12h4"/></svg><span>Ensinar a IA</span></a>
       <a href="#cotacoes" data-v="cotacoes" data-p="admin materiais" title="Cotações"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg><span>Cotações</span></a>
       <a href="#usuarios" data-v="usuarios" data-p="admin" title="Usuários"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 010 7M18.5 14.8c1.7.8 2.7 2.6 3 5.2"/></svg><span>Usuários</span></a>
@@ -135,6 +136,23 @@
         <div id="cOut"></div>
       </section>
 
+      <section class="view" id="v-projetos">
+        <div class="cardbox" style="margin-bottom:16px">
+          <div class="row" style="justify-content:space-between">
+            <div><h2>Projetos</h2><p class="note">Suba as planilhas SEA dos projetos (aprovados, executados ou só apresentados). O sistema lê sozinho cliente, equipe, honorário, impostos e todas as linhas. Dentro de cada projeto você anexa os orçamentos dos fornecedores e vê venda × custo × margem por linha.</p></div>
+            <label class="btn" style="display:inline-flex;align-items:center">📎 Importar planilhas de projeto<input type="file" id="pFile" multiple accept=".xlsx,.xls,.xlsm" hidden></label>
+          </div>
+          <p class="note" id="pMsg"></p>
+        </div>
+        <div id="pPrev"></div>
+        <div class="cardbox">
+          <div class="row" style="justify-content:space-between;margin-bottom:12px"><div class="row"><input type="search" id="pq" placeholder="Buscar cliente, projeto ou job…" style="max-width:300px" aria-label="Buscar projetos"><select id="pst" aria-label="Situação"><option value="">Todas as situações</option><option>Aprovado</option><option>Executado</option><option>Apresentado</option><option>Reprovado</option></select></div>
+            <div class="row"><input type="search" id="pComp" placeholder="Comparar item entre projetos: ex. mesa bistrô, promotor…" style="min-width:300px" aria-label="Comparar item entre projetos"><button class="btn min" id="pCompIr">Comparar</button></div></div>
+          <div id="pLista"></div>
+          <div id="pCompOut"></div>
+        </div>
+      </section>
+
       <section class="view" id="v-briefing">
         <div class="grid g2">
           <div class="cardbox">
@@ -159,8 +177,8 @@
               <label class="f">Código do job<input type="text" id="eJob" placeholder="SEA-0000"></label>
               <label class="f">Cliente / marca<input type="text" id="eCli"></label>
             </div>
-            <label class="f" style="margin-top:10px">Conteúdo<textarea id="eTxt"></textarea></label>
-            <div class="row" style="margin-top:8px"><label class="btn sec" style="display:inline-flex;align-items:center">📎 Anexar arquivos<input type="file" id="eFile" multiple accept=".pdf,.docx,.doc,.xlsx,.xls,.xlsm,.ods,.csv,.txt,.eml,.msg,.md,.html,.htm,.png,.jpg,.jpeg,.webp" hidden></label><span class="note">PDF, Word, Excel, CSV, e-mail (.eml), texto ou foto. Pode escolher vários ou arrastar para a caixa de conteúdo.</span></div>
+            <label class="f" style="margin-top:10px">Observações ou texto colado <span class="meta">(opcional quando há arquivo anexado)</span><textarea id="eTxt" placeholder="Ex.: fornecedor atrasou 3 dias na instalação; preço negociado de 10% abaixo… Ou cole um e-mail aqui."></textarea></label>
+            <div class="row" style="margin-top:8px"><label class="btn sec" style="display:inline-flex;align-items:center">📎 Anexar arquivos<input type="file" id="eFile" multiple accept=".pdf,.docx,.doc,.xlsx,.xls,.xlsm,.ods,.csv,.txt,.eml,.msg,.md,.html,.htm,.png,.jpg,.jpeg,.webp" hidden></label><span class="note">PDF, Word, Excel, CSV, e-mail (.eml), texto ou foto. Pode escolher vários ou arrastar para a caixa acima. O arquivo é lido sozinho e o original fica guardado.</span></div><div id="eAnx" class="row" style="margin-top:8px;gap:6px"></div>
             <div class="row" style="margin-top:10px"><button class="btn" id="eGo">Analisar com IA</button></div>
             <p class="note" id="eMsg"></p>
           </div>

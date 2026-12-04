@@ -17,6 +17,36 @@ Deno.serve(async (req) => {
       return json({ texto: await lerArquivoIA(adm, mime, dados) });
     }
 
+    if (b.acao === "orcamento") {
+      const texto = String(b.texto || "").trim();
+      if (texto.length < 20) return json({ erro: "Não encontrei conteúdo no orçamento." }, 400);
+      const linhas = (Array.isArray(b.linhas) ? b.linhas : []).slice(0, 400);
+      const { data: forn } = await adm.from("fornecedores").select("id,nome,dados,cnpj_num");
+      const lista = (forn || []).map((f: any) => `${f.id} | ${f.nome} | ${f.dados?.razao || ""} | ${f.cnpj_num} | ${f.dados?.email || ""}`).join("\n");
+      const plan = linhas.map((l: any) => `${l.n} | ${corta(l.categoria, 40)} | ${corta(l.descricao, 220)} | qtde ${l.quant ?? "?"}`).join("\n");
+      const prompt = `Você lê orçamentos de FORNECEDORES enviados ao Departamento de Materiais da SEA. Extraia do orçamento abaixo:
+- o fornecedor que emitiu o orçamento (ligue ao ID da lista se nome, razão social, CNPJ ou domínio de e-mail baterem; senão null), a data do orçamento (AAAA-MM-DD ou null) e as condições (pagamento, prazo, validade) em uma frase;
+- cada item com valor, exatamente como está no orçamento: nada calculado nem inventado (null quando faltar);
+- para cada item, a linha da planilha do projeto que ele atende (campo "linha" com o número exato, ex. "3.1"), comparando descrição, material e quantidade; use "" se nenhuma linha corresponder.
+
+ORÇAMENTO:
+"""${corta(texto, 50000)}"""
+
+LINHAS DA PLANILHA DO PROJETO (linha | categoria | descrição | quantidade):
+${plan || "(sem linhas)"}
+
+FORNECEDORES DA BASE (id | nome | razão social | CNPJ | e-mail):
+${lista}
+
+Responda SOMENTE com JSON: {"fornecedorId":null,"fornecedorNome":"","data":null,"condicoes":"","itens":[{"linha":"","item":"","especificacao":"","quantidade":null,"unidade":"","valorUnitario":null,"valorTotal":null,"prazoDias":null}]}`;
+      const r = await gerarJSON(adm, prompt);
+      const ids = new Set((forn || []).map((f: any) => f.id));
+      const ns = new Set(linhas.map((l: any) => String(l.n)));
+      if (!ids.has(r.fornecedorId)) r.fornecedorId = null;
+      for (const i of r.itens || []) if (!ns.has(String(i.linha ?? ""))) i.linha = "";
+      return json({ resultado: r });
+    }
+
     if (b.acao === "analisar") {
       const texto = String(b.texto || "").trim();
       if (texto.length < 20) return json({ erro: "Conteúdo curto demais." }, 400);
