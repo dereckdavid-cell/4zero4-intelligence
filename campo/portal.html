@@ -97,7 +97,7 @@ function render() {
     </tbody></table></div></div>
   <div class="cols">
     <div class="card"><div class="hd"><h2>Ocorrências</h2></div><div class="bd" style="max-height:420px;overflow:auto">
-      ${R.ocorrencias.filter((o) => !f.praca || ds.some((d) => d.codigo === o.codigo)).slice(0, 40).map((o) => `<div class="oc"><b>${esc(o.codigo)} · ${esc(o.pdv || "")}</b><br>${esc(o.texto)}</div>`).join("") || '<p class="muted">Nenhuma ocorrência.</p>'}
+      ${R.ocorrencias.filter((o) => (!f.praca && !f.pdv && !f.ini && !f.fim) || ds.some((d) => d.codigo === o.codigo)).slice(0, 40).map((o) => `<div class="oc"><b>${esc(o.codigo)} · ${esc(o.pdv || "")}</b><br>${esc(o.texto)}</div>`).join("") || '<p class="muted">Nenhuma ocorrência.</p>'}
     </div></div>
     <div class="card"><div class="hd"><h2>Galeria</h2><small>${f.pdv ? galeria.length + " foto(s) deste bar" : R.fotos.length + " fotos recentes"}</small></div><div class="bd">
       <div class="gal">${galeria.map((p) => `<a href="${esc(p.url)}" target="_blank" rel="noopener" title="${esc(p.codigo + " · " + (p.pdv || ""))}"><img src="${esc(p.url)}" alt="${esc(p.tipo + " · " + (p.pdv || ""))}" loading="lazy"></a>`).join("") || '<p class="muted">As fotos enviadas pelo app aparecem aqui.</p>'}</div>
