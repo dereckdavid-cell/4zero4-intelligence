@@ -44,6 +44,12 @@ const C = window.CAMPO, esc = C.esc, $ = (s) => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
 const app = $("#app"), sub = $("#sub"), dots = $("#dots");
 const toast = (m, bad) => { const t = document.createElement("div"); t.className = "toast" + (bad ? " bad" : ""); t.textContent = m; document.body.append(t); setTimeout(() => t.remove(), 4200); };
+const idade = (iso) => (Date.now() - new Date(iso + "T12:00:00").getTime()) / (365.25 * 864e5);
+const cpfOk = (c) => {
+  if (c.length !== 11 || /^(\d)\1+$/.test(c)) return false;
+  const dv = (k) => { let s = 0; for (let i = 0; i < k; i++) s += Number(c[i]) * (k + 1 - i); const r = (s * 10) % 11; return r === 10 ? 0 : r; };
+  return dv(9) === Number(c[9]) && dv(10) === Number(c[10]);
+};
 const setDots = (n, tot) => { dots.innerHTML = tot ? Array.from({ length: tot }, (_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("") : ""; };
 
 /* ======================= CADASTRO (convite) ======================= */
@@ -74,7 +80,7 @@ async function cadastro(token) {
       <h1>Seus dados</h1>
       <label class="f">Nome completo<input data-k="nome" value="${esc(d.nome)}" autocomplete="name"></label>
       <div class="grid2"><label class="f">CPF<input data-k="cpf" value="${esc(d.cpf || "")}" inputmode="numeric" placeholder="000.000.000-00"></label>
-      <label class="f">Nascimento<input data-k="nascimento" type="date" value="${esc(d.nascimento || "")}"></label></div>
+      <label class="f">Nascimento<input data-k="nascimento" type="date" value="${esc(d.nascimento || "")}" max="${new Date(Date.now() - 18 * 365.25 * 864e5).toLocaleDateString("sv-SE")}"></label></div>
       <label class="f">WhatsApp<input data-k="whatsapp" value="${esc(d.whatsapp)}" inputmode="tel"></label>
       <label class="f">E-mail (opcional)<input data-k="email" value="${esc(d.email)}" type="email"></label>
       <label class="f">Cidade / bairro onde mora<input data-k="cidade" value="${esc(d.cidade || "")}"></label>
@@ -109,6 +115,12 @@ async function cadastro(token) {
         <button class="btn red big" id="ir">Enviar cadastro</button>`;
       app.querySelectorAll("[data-ac]").forEach((c) => c.onchange = () => { d.aceites[c.dataset.ac] = c.checked; });
     }
+    if (etapa > 0) {
+      const v = document.createElement("button");
+      v.className = "btn sec"; v.type = "button"; v.id = "voltar"; v.textContent = "← Voltar";
+      app.append(v);
+      v.onclick = () => { ler(); etapa--; salvar(); tela(); };
+    }
     app.querySelectorAll("[data-dia]").forEach((b) => b.onclick = () => { const x = b.dataset.dia; d.dias = d.dias.includes(x) ? d.dias.filter((y) => y !== x) : [...d.dias, x]; ler(); tela(); });
     app.querySelectorAll("[data-tur]").forEach((b) => b.onclick = () => { const x = b.dataset.tur; d.turnos = d.turnos.includes(x) ? d.turnos.filter((y) => y !== x) : [...d.turnos, x]; ler(); tela(); });
     $("#ir").onclick = avancar;
@@ -117,7 +129,13 @@ async function cadastro(token) {
 
   async function avancar() {
     ler();
-    if (etapa === 1 && (!d.nome || String(d.cpf || "").replace(/\D/g, "").length !== 11 || String(d.whatsapp).replace(/\D/g, "").length < 10)) return toast("Preencha nome, CPF (11 números) e WhatsApp com DDD.", true);
+    if (etapa === 1) {
+      if (!d.nome || String(d.cpf || "").replace(/\D/g, "").length !== 11 || String(d.whatsapp).replace(/\D/g, "").length < 10) return toast("Preencha nome, CPF (11 números) e WhatsApp com DDD.", true);
+      if (!cpfOk(String(d.cpf).replace(/\D/g, ""))) return toast("CPF inválido. Confira os 11 números.", true);
+      if (!d.nascimento) return toast("Informe a data de nascimento.", true);
+      const id = idade(d.nascimento);
+      if (!(id >= 18 && id < 100)) return toast(`Pela data informada (${C.data(d.nascimento)}), a idade fica ${Math.max(0, Math.floor(id))} anos. Confira a data: o cadastro é só para maiores de 18 anos.`, true);
+    }
     if (etapa === 2 && (!arqs.foto || !arqs.doc_frente)) return toast("Envie a foto de rosto e a frente do documento.", true);
     if (etapa < 4) { etapa++; salvar(); return tela(); }
     const btn = $("#ir"); btn.disabled = true; btn.textContent = "Enviando…";
@@ -126,7 +144,13 @@ async function cadastro(token) {
       dados: { ...d, disponibilidade: { dias: d.dias, turnos: d.turnos } },
       arquivos: Object.values(arqs),
     });
-    if (res.erro) { btn.disabled = false; btn.textContent = "Enviar cadastro"; return toast(res.erro, true); }
+    if (res.erro) {
+      btn.disabled = false; btn.textContent = "Enviar cadastro"; toast(res.erro, true);
+      // erro em dado pessoal ou documento: volta direto para a etapa certa
+      if (/CPF|WhatsApp|nome|18 anos/i.test(res.erro)) { etapa = 1; tela(); }
+      else if (/Envie|arquivo|foto|PDF/i.test(res.erro)) { etapa = 2; tela(); }
+      return;
+    }
     setDots(4, 4); sub.textContent = "Concluído";
     app.innerHTML = `<h1>Cadastro enviado!</h1><div class="box">✓ Dados pessoais<br>✓ Documentos (em análise)<br>✓ Disponibilidade<br>✓ Briefing e termos aceitos</div>
       <p>A equipe da SEA vai conferir. Quando for aprovado, você recebe pelo WhatsApp o link com as suas ações.</p>`;
@@ -162,7 +186,7 @@ async function appPromotor(token) {
           <span class="chip ${env ? "ok" : d.status === "Em andamento" ? "warn" : ""}">${env ? "Enviada" : esc(d.data === hoje ? (d.hora_inicio || "").slice(0, 5) || "Hoje" : C.data(d.data))}</span></span>
           <span class="muted">${esc(d.endereco || "")}${d.praca ? " · " + esc(d.praca) : ""}</span>
           <span style="font-size:13px">Mecânica: ${d.regra_qtd} un = 1 brinde · Saldo: ${d.saldo_atual}</span>
-          ${env ? `<span class="muted">${C.n(d.vendas_total)} vendas · ${C.n(d.brindes_entregues)} brindes</span>` : `<span style="color:var(--red);font-weight:700;font-size:13px">${d.checkin_em ? "Continuar lançamento →" : "Iniciar ação →"}</span>`}
+          ${env ? `<span class="muted">${C.n(d.vendas_total)} vendas · ${C.n(d.brindes_entregues)} brindes</span>` : `<span style="color:var(--red);font-weight:700;font-size:13px">${d.checkin_em ? "Continuar e finalizar →" : "Iniciar ação →"}</span>`}
         </button>`; }).join("") : `<div class="box">Nenhuma ação na sua agenda por enquanto.</div>`}
       <p class="muted">Seus lançamentos ficam guardados neste celular até você enviar.</p>`;
     app.querySelectorAll("[data-id]").forEach((b) => b.onclick = () => {
@@ -172,7 +196,7 @@ async function appPromotor(token) {
   }
 
   function checkin() {
-    const d = atual; setDots(2, 4); sub.textContent = `Check-in · ${d.codigo}`;
+    const d = atual; setDots(2, 4); sub.textContent = `Etapa 2 de 4 · Check-in · ${d.codigo}`;
     let foto = null, pos = null;
     app.innerHTML = `<h1>Check-in</h1><b>${esc(d.codigo)} · ${esc(d.pdv || "")}</b>
       <label class="doc" id="lf"><span>Foto da fachada *</span><span id="sf">+ Tirar foto</span><input type="file" accept="image/*" capture="environment" id="ff"></label>
@@ -194,7 +218,7 @@ async function appPromotor(token) {
   }
 
   function lancamento() {
-    const d = atual, j = job(d), sk = skus(d); setDots(3, 4); sub.textContent = `Lançamento · ${d.codigo}`;
+    const d = atual, j = job(d), sk = skus(d); setDots(3, 4); sub.textContent = `Etapa 3 de 4 · Lançamento · ${d.codigo}`;
     const L = lanc[d.id] ||= { v: Object.fromEntries(sk.map((s) => [s.id, (A.vendas.find((v) => v.diaria_id === d.id && v.sku_id === s.id) || {}).qtd || 0])), b: d.brindes_entregues || 0, rep: 0 };
     const desenha = () => {
       const total = sk.reduce((a, s) => a + (Number(L.v[s.id]) || 0), 0);
@@ -210,8 +234,9 @@ async function appPromotor(token) {
         <div class="step"><b>Brindes entregues</b><span class="ctl"><button data-m="b" aria-label="Diminuir">−</button><input data-v="b" inputmode="numeric" value="${L.b}"><button data-p="b" aria-label="Aumentar">+</button></span></div>
         <details><summary class="muted">Recebi reposição de brindes</summary><div class="step" style="margin-top:8px"><span>Reposição recebida</span><span class="ctl"><input data-v="rep" inputmode="numeric" value="${L.rep}"></span></div></details>
         <div class="tot"><span>Total: <b>${C.n(total)} un</b></span><span>Saldo: <b>${saldo - L.b}</b></span></div>${al}
-        <button class="btn gold big" id="ir" ${L.b > saldo ? "disabled" : ""}>Salvar e encerrar</button>
-        <button class="btn sec" id="parcial">Salvar parcial</button>
+        <button class="btn red big" id="ir" ${L.b > saldo ? "disabled" : ""}>Finalizar ação →</button>
+        <button class="btn sec" id="parcial">Salvar e continuar depois</button>
+        <p class="muted" style="margin:0">Ao terminar a ação no bar, toque em <b>Finalizar ação</b>: você informa como foi, envia as fotos e conclui.</p>
         <button class="btn min" id="volta">← Agenda</button>`;
       const put = (k, v) => { v = Math.max(0, Math.floor(Number(v) || 0)); if (k === "b") L.b = v; else if (k === "rep") L.rep = v; else L.v[k] = v; salvaLocal(); desenha(); };
       app.querySelectorAll("[data-p]").forEach((b) => b.onclick = () => put(b.dataset.p, (b.dataset.p === "b" ? L.b : L.v[b.dataset.p]) + 1));
@@ -231,15 +256,15 @@ async function appPromotor(token) {
   }
 
   function encerrar() {
-    const d = atual; setDots(4, 4); sub.textContent = `Encerramento · ${d.codigo}`;
+    const d = atual; setDots(4, 4); sub.textContent = `Etapa 4 de 4 · Finalizar · ${d.codigo}`;
     let st = "Realizada"; const fotos = [];
     const desenha = () => {
-      app.innerHTML = `<h1>Encerramento</h1><div style="font-weight:600;font-size:13px">Como foi a ação?</div>
+      app.innerHTML = `<h1>Finalizar ação</h1><div class="muted">Último passo: diga como foi, mande as fotos e conclua.</div><div style="font-weight:600;font-size:13px">Como foi a ação?</div>
         <div class="chips" style="grid-template-columns:repeat(2,1fr)">${["Realizada", "Bar fechado", "Sem produto", "Remarcada"].map((x) => `<button data-st="${x}" class="${st === x ? "on" : ""}">${x}</button>`).join("")}</div>
         <label class="f">Mecânica aplicada (unidades por brinde)<input id="regra" inputmode="numeric" value="${d.regra_qtd}"></label>
         <label class="f">Ocorrências<textarea id="oc" placeholder="Ex.: dono pediu 3 garrafas por brinde; movimento fraco até 19h"></textarea></label>
         <label class="doc ${fotos.length >= 3 ? "ok" : ""}"><span>Fotos da ativação (mín. 3)</span><span>${fotos.length} foto(s) +</span><input type="file" accept="image/*" multiple id="ff"></label>
-        <button class="btn red big" id="ir">Enviar ação</button><button class="btn min" id="volta">← Voltar ao lançamento</button>`;
+        <button class="btn red big" id="ir">Concluir e enviar ação</button><button class="btn sec" id="volta">← Voltar ao lançamento</button>`;
       app.querySelectorAll("[data-st]").forEach((b) => b.onclick = () => { st = b.dataset.st; keep(); desenha(); });
       const oc = $("#oc"), rg = $("#regra"); oc.value = encerrar._oc || ""; rg.value = encerrar._rg || d.regra_qtd;
       function keep() { encerrar._oc = $("#oc").value; encerrar._rg = $("#regra").value; }
@@ -248,9 +273,9 @@ async function appPromotor(token) {
       $("#ir").onclick = async () => {
         keep(); const btn = $("#ir"); btn.disabled = true; btn.textContent = "Enviando…";
         const r = await C.fn("campo-promotor", { acao: "encerrar", token, diaria_id: d.id, status: st, regra_qtd: Number(encerrar._rg), ocorrencia: encerrar._oc, fotos });
-        if (r.erro) { btn.disabled = false; btn.textContent = "Enviar ação"; return toast(r.erro, true); }
+        if (r.erro) { btn.disabled = false; btn.textContent = "Concluir e enviar ação"; return toast(r.erro, true); }
         delete lanc[d.id]; salvaLocal(); encerrar._oc = ""; encerrar._rg = "";
-        toast("Ação enviada. Obrigado!"); await carregar(); agenda();
+        await carregar(); app.innerHTML = `<h1>Ação concluída!</h1><div class="box">✓ Check-in<br>✓ Vendas e brindes<br>✓ Fotos e ocorrências</div><p>${esc(d.codigo)} · ${esc(d.pdv || "")} foi enviada para a SEA. Obrigado!</p><button class="btn big" id="ag">Voltar às minhas ações</button>`; $("#ag").onclick = agenda; setDots(4, 4); sub.textContent = "Ação concluída";
       };
     };
     desenha();

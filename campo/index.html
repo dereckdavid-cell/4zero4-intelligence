@@ -95,8 +95,14 @@ $("#bns").onclick = async () => {
 const ABAS = [["painel", "Painel"], ["diarias", "Diárias"], ["promotores", "Promotores"], ["jobs", "Ações (jobs)"], ["usuarios", "Usuários e acessos"]];
 function menu() {
   $("#menu").innerHTML = ABAS.filter(([k]) => k !== "usuarios" || pode("gestor"))
-    .map(([k, l]) => `<button data-a="${k}" class="${S.aba === k ? "on" : ""}">${l}</button>`).join("");
+    .map(([k, l]) => `<button data-a="${k}" class="${S.aba === k ? "on" : ""}">${l}</button>`).join("")
+    + `<button id="mport">Portal do cliente ↗</button>`;
   $("#menu").querySelectorAll("[data-a]").forEach((b) => b.onclick = () => abrir(b.dataset.a));
+  $("#mport").onclick = async () => {
+    const w = window.open("about:blank", "_blank");
+    const { data } = await sb.from("campo_jobs").select("portal_token").eq("id", S.job).maybeSingle();
+    if (data?.portal_token && w) w.location = `${BASE}portal.html?p=${data.portal_token}`; else { w?.close(); toast("Escolha uma ação primeiro.", true); }
+  };
 }
 function abrir(a) { S.aba = a; menu(); ({ painel, diarias, promotores, jobs, usuarios })[a](); }
 async function carregarJobs() {
@@ -110,12 +116,25 @@ const jobAtual = () => S.jobs.find((j) => j.id === S.job) || {};
 /* ---------- PAINEL ---------- */
 async function painel() {
   await carregarJobs(); const j = jobAtual();
-  const { data: ds } = await sb.from("campo_v_diarias").select("praca,uf,status,vendas_total,brindes_entregues,alerta").eq("job_id", S.job);
+  const [{ data: ds }, { data: jt }, { data: ps }] = await Promise.all([
+    sb.from("campo_v_diarias").select("praca,uf,status,vendas_total,brindes_entregues,alerta,promotor_id").eq("job_id", S.job),
+    sb.from("campo_jobs").select("portal_token").eq("id", S.job).maybeSingle(),
+    sb.from("campo_promotores").select("id,nome,status"),
+  ]);
   const al = {}; (ds || []).forEach((d) => { if (d.alerta) al[d.alerta] = (al[d.alerta] || 0) + 1; });
+  const ORD = ["Agendada", "Em andamento", "Realizada", "Bar fechado", "Sem produto", "Remarcada", "Cancelada"];
+  const st = {}; (ds || []).forEach((d) => { st[d.status] = (st[d.status] || 0) + 1; });
+  const pst = {}; (ps || []).forEach((p) => { pst[p.status] = (pst[p.status] || 0) + 1; });
+  const noJob = new Set((ds || []).map((d) => d.promotor_id).filter(Boolean));
+  const portal = jt?.portal_token ? `${BASE}portal.html?p=${jt.portal_token}` : "";
   const pr = {}; (ds || []).filter((d) => d.status === "Realizada").forEach((d) => { const k = d.uf || "—"; (pr[k] ||= { v: 0, b: 0 }); pr[k].v += d.vendas_total; pr[k].b += d.brindes_entregues; });
   const prs = Object.entries(pr).sort((a, b) => b[1].v - a[1].v), mx = Math.max(1, ...prs.map(([, x]) => x.v));
   $("#main").innerHTML = `
     <div class="row" style="justify-content:space-between;align-items:flex-end"><div><div class="eyebrow">Backoffice</div><h1>Painel da ação</h1></div>${seletorJob()}</div>
+    ${portal ? `<div class="card"><div class="hd"><h2>Portal do cliente</h2><small>o cliente acompanha a ação por este link, sem login</small></div><div class="bd row">
+      <a class="btn red" href="${esc(portal)}" target="_blank" rel="noopener">Abrir portal do cliente ↗</a>
+      <button class="btn sec" id="cport">Copiar link para o cliente</button>
+      <span class="muted">Mostra resultados, praças, mix, ocorrências e fotos. Não mostra dados pessoais dos promotores.</span></div></div>` : ""}
     <section class="kpis">
       <div class="kpi"><span>Diárias realizadas</span><b>${n(j.diarias_realizadas)} / ${n(j.diarias_previstas)}</b><small>${j.diarias_previstas ? Math.round(j.diarias_realizadas / j.diarias_previstas * 100) : 0}% do cronograma</small></div>
       <div class="kpi"><span>PDVs visitados</span><b>${n(j.pdvs_visitados)}</b><small>${prs.length} praças</small></div>
@@ -124,6 +143,12 @@ async function painel() {
       <div class="kpi"><span>Pendências</span><b style="color:var(--red)">${n(j.alertas)}</b><small>para revisar</small></div>
     </section>
     <div class="grid2">
+      <div class="card"><div class="hd"><h2>Situação das diárias</h2><small>clique para ver</small></div><div class="bd">
+        ${ORD.filter((s) => st[s]).map((s) => `<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid #F1E8D0">${chip(s)}<button class="btn min" data-st="${esc(s)}">${st[s]} →</button></div>`).join("") || '<p class="muted">Nenhuma diária cadastrada.</p>'}
+      </div></div>
+      <div class="card"><div class="hd"><h2>Situação dos promotores</h2><small>${noJob.size} escalado(s) nesta ação</small></div><div class="bd">
+        ${["Aprovado", "Em análise", "Documento pendente", "Reprovado", "Inativo"].filter((s) => pst[s]).map((s) => `<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid #F1E8D0">${chip(s)}<button class="btn min" data-pr="1">${pst[s]} →</button></div>`).join("") || '<p class="muted">Nenhum promotor cadastrado. Envie convites em Promotores.</p>'}
+      </div></div>
       <div class="card"><div class="hd"><h2>O que o sistema detectou</h2></div><div class="bd">
         ${Object.entries(al).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid #F1E8D0"><span>${esc(k)}</span><button class="btn min" data-al="${esc(k)}">${v} →</button></div>`).join("") || '<p class="muted">Nenhuma pendência.</p>'}
       </div></div>
@@ -133,6 +158,9 @@ async function painel() {
     </div>`;
   ligaJob(painel);
   $("#main").querySelectorAll("[data-al]").forEach((b) => b.onclick = () => { S.filtro = "al:" + b.dataset.al; abrir("diarias"); });
+  $("#main").querySelectorAll("[data-st]").forEach((b) => b.onclick = () => { S.filtro = "st:" + b.dataset.st; abrir("diarias"); });
+  $("#main").querySelectorAll("[data-pr]").forEach((b) => b.onclick = () => abrir("promotores"));
+  if ($("#cport")) $("#cport").onclick = () => copiar(portal);
 }
 
 /* ---------- DIÁRIAS ---------- */
@@ -141,7 +169,7 @@ async function diarias() {
   const { data } = await sb.from("campo_v_diarias").select("*").eq("job_id", S.job).order("codigo");
   const ds = data || [];
   const FS = { "Todas": () => true, "Realizadas": (d) => d.status === "Realizada", "Pendências": (d) => !!d.alerta, "Sem promotor": (d) => !d.promotor_id && d.status === "Agendada", "Ocorrências": (d) => ["Bar fechado", "Sem produto", "Remarcada"].includes(d.status) };
-  const fil = S.filtro.startsWith("al:") ? (d) => d.alerta === S.filtro.slice(3) : FS[S.filtro] || FS.Todas;
+  const fil = S.filtro.startsWith("al:") ? (d) => d.alerta === S.filtro.slice(3) : S.filtro.startsWith("st:") ? (d) => d.status === S.filtro.slice(3) : FS[S.filtro] || FS.Todas;
   const b = S.busca.toLowerCase();
   const lst = ds.filter(fil).filter((d) => !S.praca || d.praca === S.praca).filter((d) => !b || (d.codigo + " " + (d.pdv || "") + " " + (d.promotor || "")).toLowerCase().includes(b));
   const pracas = [...new Set(ds.map((d) => d.praca).filter(Boolean))].sort();
@@ -151,7 +179,7 @@ async function diarias() {
     <section class="kpis">${Object.keys(FS).map((k) => `<button class="kpi kcard ${S.filtro === k ? "on" : ""}" data-f="${k}"><span>${k}</span><b>${ds.filter(FS[k]).length}</b></button>`).join("")}</section>
     <div class="filt"><input id="bus" placeholder="Buscar código, PDV ou promotor" value="${esc(S.busca)}" style="flex-basis:280px">
       <select id="fpr"><option value="">Todas as praças</option>${pracas.map((p) => `<option ${S.praca === p ? "selected" : ""}>${esc(p)}</option>`).join("")}</select>
-      ${S.filtro.startsWith("al:") ? `<span class="chip red">${esc(S.filtro.slice(3))} <button class="btn min" id="lim" style="color:#fff;min-height:0">×</button></span>` : ""}</div>
+      ${/^(al|st):/.test(S.filtro) ? `<span class="chip red">${esc(S.filtro.slice(3))} <button class="btn min" id="lim" style="color:#fff;min-height:0">×</button></span>` : ""}</div>
     <div class="card"><div class="hd"><h2>${lst.length} diária(s)</h2><small>clique para abrir</small></div><div class="scroll">
       <table class="stack"><thead><tr><th>Ação</th><th>PDV</th><th>Praça</th><th>Data</th><th>Promotor</th><th>Situação</th><th class="n">Vendas</th><th class="n">Brindes</th><th>Detectado</th></tr></thead><tbody>
       ${lst.map((d) => `<tr class="click" data-id="${d.id}"><td><b>${esc(d.codigo)}</b></td><td>${esc(d.pdv || "—")}</td><td>${esc(d.uf || "")}</td><td>${C.data(d.data)}</td><td>${esc(d.promotor || "—")}</td><td>${chip(d.status)}</td><td class="n">${n(d.vendas_total)}</td><td class="n">${n(d.brindes_entregues)}</td><td>${d.alerta ? `<span class="chip bad">${esc(d.alerta)}</span>` : ""}</td></tr>`).join("")}
