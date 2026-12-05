@@ -133,12 +133,22 @@ const F={
    {k:'lg_armazem',g:'capacidade',t:'Armazém (m²)',ty:'num',half:1,opc:1},
    {k:'lg_wms',g:'capacidade',t:'Usa sistema de estoque (WMS)?',ty:'sn'},
    {k:'lg_servicos',g:'capacidade',t:'Serviços',ty:'multi',opts:["Manuseio e montagem de kits","Logística reversa","Armazenagem","Montagem / instalação","Distribuição para PDVs"]},
-   {k:'lg_prazo',g:'capacidade',t:'Prazo médio de entrega a partir de SP (dias úteis)',ty:'num',half:1},
+   {k:'lg_cobertura',g:'capacidade',t:'Cobertura dentro dos estados atendidos',ty:'multi',opts:["Capitais","Regiões metropolitanas","Interior","Áreas rurais / remotas"]},
+   {k:'lg_coleta',g:'capacidade',t:'Faz coleta em fornecedores e gráficas?',ty:'sn'},
+   {k:'lg_p_se',g:'capacidade',t:'Prazo a partir de SP – Sudeste (dias úteis)',ty:'num',half:1},
+   {k:'lg_p_s',g:'capacidade',t:'Prazo a partir de SP – Sul (dias úteis)',ty:'num',half:1},
+   {k:'lg_p_co',g:'capacidade',t:'Prazo a partir de SP – Centro-Oeste (dias úteis)',ty:'num',half:1},
+   {k:'lg_p_ne',g:'capacidade',t:'Prazo a partir de SP – Nordeste (dias úteis)',ty:'num',half:1},
+   {k:'lg_p_n',g:'capacidade',t:'Prazo a partir de SP – Norte (dias úteis)',ty:'num',half:1,opc:1},
    {k:'lg_cte',g:'capacidade',t:'Emite CT-e / MDF-e?',ty:'sn'}],
   casting:[
    {k:'ct_tipos',g:'capacidade',t:'Tipos de talento',ty:'multi',opts:["Modelos","Atores","Promotores","Recepcionistas","Figuração","Influenciadores","Apresentadores / MCs","Coordenadores de equipe"]},
    {k:'ct_base',g:'capacidade',t:'Tamanho da base de talentos',ty:'num',half:1},
    {k:'ct_prazo',g:'capacidade',t:'Prazo médio de seleção (dias)',ty:'num',half:1},
+   {k:'ct_cidades',g:'capacidade',t:'Cidades onde tem talentos e quantos em cada',ty:'area',ph:'Ex.: São Paulo 300; Rio de Janeiro 120; Belo Horizonte 40'},
+   {k:'ct_raio',g:'capacidade',t:'Até que distância da cidade do talento a equipe vai sem custo extra',ty:'sel',opts:["Só na mesma cidade","Até 50 km","Até 100 km","Até 300 km","Qualquer distância"]},
+   {k:'ct_viagem',g:'capacidade',t:'Envia talentos para outras cidades (com viagem e hospedagem)?',ty:'sn'},
+   {k:'ct_custoviagem',g:'capacidade',t:'Quem paga deslocamento e hospedagem quando há viagem?',ty:'sel',opts:["Incluso no cachê","Cobrado à parte","Combinado por job"]},
    {k:'ct_contrato',g:'capacidade',t:'Forma de contratação dos talentos',ty:'multi',opts:["RPA","PJ / MEI","CLT intermitente","CLT"]},
    {k:'ct_drt',g:'capacidade',t:'Trabalha com registro DRT / SATED quando exigido?',ty:'sn'},
    {k:'ct_imagem',g:'capacidade',t:'Cessão de direito de imagem incluída?',ty:'sn'},
@@ -172,9 +182,9 @@ function campo(c){const g=c.g,v=get(c.k,g),req=c.req||(!c.opc&&!['multi','ufs'].
   const id=`c_${c.k}`;
   if(c.ty==='sn')return `<div class="q"><span>${esc(c.t)}${opc}</span><div class="chips" data-sn="${c.k}" data-g="${g||''}">${SN.map(o=>`<button type="button" aria-pressed="${v===o}" data-v="${o}">${o}</button>`).join('')}</div></div>`;
   if(c.ty==='multi'||c.ty==='ufs'){const opts=c.ty==='ufs'?['Todos',...UFS]:(typeof c.opts==='function'?c.opts(R.ramo):c.opts);const sel=Array.isArray(v)?v:[];
-    return `<div class="q"><span>${esc(c.t)}${opc}${c.ty==='multi'?' <span class="opt">— marque quantos quiser</span>':''}</span><div class="chips" data-multi="${c.k}" data-g="${g||''}" data-ufs="${c.ty==='ufs'?1:''}">${opts.map(o=>`<button type="button" aria-pressed="${sel.includes(o)}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div></div>`}
+    return `<div class="q"><span>${esc(c.t)}${opc}${c.ty==='multi'?' <span class="opt">— marque quantos quiser</span>':''}${c.ty==='ufs'?' <span class="opt">— marque “Todos” se atende o Brasil inteiro</span>':''}</span><div class="chips" data-multi="${c.k}" data-g="${g||''}" data-ufs="${c.ty==='ufs'?1:''}">${opts.map(o=>`<button type="button" aria-pressed="${sel.includes(o)}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div></div>`}
   if(c.ty==='sel')return `<label class="f">${esc(c.t)}${opc}<select id="${id}" data-k="${c.k}" data-g="${g||''}"><option value="">Selecione</option>${c.opts.map(o=>`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select></label>`;
-  if(c.ty==='area')return `<label class="f">${esc(c.t)}${opc}<textarea id="${id}" data-k="${c.k}" data-g="${g||''}">${esc(v||'')}</textarea></label>`;
+  if(c.ty==='area')return `<label class="f">${esc(c.t)}${opc}<textarea id="${id}" data-k="${c.k}" data-g="${g||''}" placeholder="${esc(c.ph||'')}">${esc(v||'')}</textarea></label>`;
   return `<label class="f">${esc(c.t)}${opc}<input id="${id}" data-k="${c.k}" data-g="${g||''}" ${c.ty==='num'?'inputmode="numeric"':''} value="${esc(v??'')}"></label>`}
 function grupo(lista){const vis=lista.filter(c=>!c.ramo||c.ramo===R.ramo);let h='',meia=[];
   const flush=()=>{if(meia.length){h+=`<div class="g2">${meia.join('')}</div>`;meia=[]}};
