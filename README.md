@@ -9,19 +9,29 @@ Sistema do Departamento de Materiais da SEA (Grupo 4ZERO4) para consultar, homol
 | Site | `index.html` (uma página, publicada pelo GitHub Pages) |
 | Banco, login e permissões | Supabase, projeto `4zero4-supplier-intelligence` |
 | IA | Google Gemini, chamado pelas funções do Supabase (`GEMINI_API_KEY`) |
-| Cadastro do fornecedor | Microsoft Forms; a planilha de respostas é importada no Painel |
+| Cadastro do fornecedor | `cadastro.html` (portal com link por convite ou aberto); a planilha antiga do Forms ainda pode ser importada no Painel |
 
 ## Perfis
 
-| Ação | Leitura | Produtor | Materiais | Admin |
-| --- | --- | --- | --- | --- |
-| Consultar fornecedores | ✓ | ✓ | ✓ | ✓ |
-| Ver documentos e avaliações |  | ✓ | ✓ | ✓ |
-| Usar a IA de briefing |  | ✓ | ✓ | ✓ |
-| Avaliar job |  | ✓ | ✓ | ✓ |
-| Ver cotações e valores |  |  | ✓ | ✓ |
-| Cadastrar, homologar, ensinar a IA |  |  | ✓ | ✓ |
-| Gerenciar usuários |  |  |  | ✓ |
+| Ação | Leitura | Produtor | Financeiro | Pré-produção | Materiais | Admin |
+| --- | --- | --- | --- | --- | --- | --- |
+| Consultar fornecedores | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Ver documentos | | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Usar a IA e avaliar jobs | | ✓ | | ✓ | ✓ | ✓ |
+| Ver e conferir dados bancários | | | ✓ | | | ✓ |
+| Cotações, projetos e ensino da IA | | | | ✓ | ✓ | ✓ |
+| Convidar fornecedor e conduzir a homologação | | | | ✓ | ✓ | ✓ |
+| Aprovação final (homologar ou reprovar) | | | | | ✓ | ✓ |
+| Gerenciar usuários | | | | | | ✓ |
+
+Pré-produção conta como Materiais nas regras do banco (`tem_papel`), menos a aprovação final, travada pelo gatilho `proteger_aprovacao`. A etapa bancária da homologação só muda pela função `conferir_banco` (Financeiro ou Admin).
+
+## Cadastro e homologação
+
+1. A equipe gera um convite em **Cadastro e homologação** (link `cadastro.html?c=…`, válido 15 dias) ou divulga o link aberto `cadastro.html`.
+2. O fornecedor preenche (CNPJ consultado na Receita pela BrasilAPI, perguntas por área: produção, logística, casting), anexa o cartão CNPJ e informa os dados bancários (foto ou PDF). A função `cadastro-fornecedor` grava tudo com a chave de serviço.
+3. O cadastro entra como "Em validação" com o checklist: dados (automático), cartão CNPJ (automático), dados bancários (Financeiro), análise técnica e visita (Materiais/Pré-produção), aprovação final (Materiais/Admin).
+4. Arquivos: cartão CNPJ em `arquivos/fornecedores/<id>/`; comprovante bancário no bucket privado `financeiro`.
 
 As regras valem no próprio banco (Row Level Security), não só nas telas.
 
@@ -36,7 +46,8 @@ As regras valem no próprio banco (Row Level Security), não só nas telas.
 - `index.html` — página publicada (gerada a partir de `src/`).
 - `src/` — partes da página: `_css.css`, `_body.html`, `_app.js` (com `__SUPA_URL__` e `__SUPA_KEY__` no lugar do endereço e da chave pública).
 - `supabase/migrations/` — banco, permissões e funções SQL.
-- `supabase/functions/` — `admin-usuarios`, `ia-sugerir`, `ia-ensinar`.
+- `supabase/functions/` — `admin-usuarios`, `ia-sugerir`, `ia-ensinar`, `cadastro-fornecedor` (pública, sem login).
+- `cadastro.html` — portal do fornecedor (gerado de `src/_cadastro.html`). A tela interna fica em `src/_hom2.js`.
 
 ## Regras de desenvolvimento
 

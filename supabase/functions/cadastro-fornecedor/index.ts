@@ -123,10 +123,9 @@ Deno.serve(async (req) => {
       const rf = await receita(cnpj);
       const situacao = rf && !(rf as any).naoEncontrado ? (rf as any).situacao : "";
 
-      // dados declarados (whitelist simples: tudo que veio, menos campos de controle)
       const dados: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(d)) {
-        if (["id", "homologacao", "categorias", "aceiteLGPD", ...BANCO_CAMPOS].includes(k)) continue;
+        if (["id", "homologacao", "categorias", "aceiteLGPD", ...BANCO_CAMPOS].includes(k) || k.startsWith("_")) continue;
         dados[k] = typeof v === "string" ? txt(v) : v;
       }
       dados.cnpj = cnpjFmt(cnpj);
@@ -139,7 +138,7 @@ Deno.serve(async (req) => {
       const { data: atual } = await db.from("fornecedores").select("*").eq("cnpj_num", cnpj).maybeSingle();
       let id: string;
       const etapas = {
-        dados: { situacao: situacao ? (situacao.toUpperCase() === "ATIVA" ? "OK" : "Atenção") : "A conferir", obs: situacao ? `Situação na Receita: ${situacao}` : "Receita indisponível no envio", em: hoje() },
+        dados: { situacao: situacao ? (situacao.toUpperCase() === "ATIVA" ? "OK" : "Atenção") : (rf as any)?.naoEncontrado ? "Atenção" : "A conferir", obs: situacao ? `Situação na Receita: ${situacao}` : (rf as any)?.naoEncontrado ? "CNPJ não encontrado na Receita" : "Receita indisponível no envio", em: hoje() },
         cartao: { situacao: "Recebido", em: hoje() },
         banco: { situacao: "A conferir", em: hoje() },
       };
@@ -166,7 +165,6 @@ Deno.serve(async (req) => {
         if (error) throw error;
       }
 
-      // arquivos
       let comprovante: string | null = null, comprovanteNome: string | null = null;
       for (const a of arqs) {
         const ext = MIMES[a.mime];
@@ -184,7 +182,6 @@ Deno.serve(async (req) => {
         }
       }
 
-      // dados bancários
       const titularDoc = num(bk.titularDoc) || cnpj;
       const outro = titularDoc !== cnpj;
       const linha: Record<string, unknown> = {

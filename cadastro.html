@@ -246,7 +246,7 @@ $('#avancar').addEventListener('click',async()=>{if(!valida())return;if(etapa<ET
 let tCons=null;
 function consulta(){clearTimeout(tCons);tCons=setTimeout(async()=>{const d=num(R.cnpj);if(!cnpjOk(d)){RF={erro:'CNPJ inválido. Confira os 14 números.'};$('#rf').innerHTML=rfBox();return}
   $('#rf').innerHTML='<p class="sub">Consultando a Receita…</p>';RF=await api('cnpj',{cnpj:d});
-  if(RF.receita){const r=RF.receita;R.razao=r.razao||R.razao;if(!R.nome)R.nome=r.fantasia||r.razao;if(!R.endereco)R.endereco=r.endereco;if(!R.complemento)R.complemento=r.complemento;if(!R.cidade)R.cidade=r.cidade;if(!R.uf)R.uf=r.uf;if(!R.regime&&r.regime)R.regime=r.regime;if(!R.anoFundacao&&r.abertura)R.anoFundacao=r.abertura.slice(0,4);R.cnae=r.cnae;R.porte=r.porte;R.naturezaJuridica=r.natureza;
+  if(RF.receita){const r=RF.receita,novo=R._cnpjReceita!==d;R._cnpjReceita=d;R.razao=r.razao||R.razao;if(!R.nome||(novo&&!conv.empresa))R.nome=r.fantasia||r.razao;for(const[k,v]of[['endereco',r.endereco],['complemento',r.complemento],['cidade',r.cidade],['uf',r.uf],['regime',r.regime]])if(v&&(novo||!R[k]))R[k]=v;if(r.abertura&&(novo||!R.anoFundacao))R.anoFundacao=r.abertura.slice(0,4);R.cnae=r.cnae;R.porte=r.porte;R.naturezaJuridica=r.natureza;
     for(const k of['nome','razao']){const i=document.querySelector(`[data-k="${k}"]`);if(i)i.value=R[k]||''}}
   $('#rf').innerHTML=rfBox();agendar()},350)}
 
@@ -260,7 +260,7 @@ function toastMsg(t){const m=$('#msg');if(m)m.innerHTML=`<div class="err">${esc(
 
 async function enviar(){const b=$('#avancar');b.disabled=true;b.textContent='Enviando…';
   const dados={...R,cnpj:num(R.cnpj),contato:[R.contatoNome,R.contatoCargo].filter(Boolean).join(' / '),area:RAMOS[R.ramo].area,ufsDiretas:(R.ufsDiretas||[]).join('; '),ufsParceiros:(R.ufsParceiros||[]).join('; '),nacional:(R.ufsDiretas||[]).includes('Todos')?'Sim':'Não',garantia:R.tempoGarantia?'Sim':'',capacidade:{},equipamentos:{}};
-  const rot={};for(const c of[...F.capacidade[R.ramo]])if(c.g)rot[c.k]=[c.g,c.t];
+  delete dados._cnpjReceita;const rot={};for(const c of[...F.capacidade[R.ramo]])if(c.g)rot[c.k]=[c.g,c.t];
   for(const g of['capacidade','equipamentos'])for(const[k,v]of Object.entries(R[g]||{})){if(!rot[k]||v===''||v==null||(Array.isArray(v)&&!v.length))continue;dados[rot[k][0]][rot[k][1]]=Array.isArray(v)?v.join(', '):String(v)}
   const arquivos=Object.entries(A).map(([campo,a])=>({campo,nome:a.nome,mime:a.mime,b64:a.b64}));
   const j=await api('enviar',{dados,banco:{...B,titular:R.razao},arquivos});

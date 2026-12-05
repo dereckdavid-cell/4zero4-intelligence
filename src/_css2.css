@@ -218,9 +218,10 @@ td.lo{background:var(--okSoft);color:var(--ok);font-weight:600}td.hi{background:
 .pills{display:flex;flex-wrap:wrap;gap:8px}
 .pills button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:7px 14px;font:500 13px Inter,sans-serif;min-height:38px;cursor:pointer}
 .pills button[aria-pressed=true]{border:2px solid var(--co2);background:var(--coSoft);color:var(--co2);font-weight:600;padding:6px 13px}
-.hgrid{display:grid;grid-template-columns:repeat(6,minmax(170px,1fr));gap:12px;overflow-x:auto;padding-bottom:4px}
+.hgrid{display:grid;grid-template-columns:repeat(6,minmax(150px,1fr));gap:12px;overflow-x:auto;padding-bottom:4px}
 .hcol{background:var(--zone);border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;min-height:120px}
 .hcolt{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mut);display:flex;justify-content:space-between}
 .hcolt span{font-weight:600}
 .hcard{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;color:var(--ink);cursor:pointer}
 button.hcard:hover{border-color:var(--co2)}
+.hacts{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}.hacts .btn{min-height:30px;padding:3px 9px;font-size:12px;border-radius:8px}
