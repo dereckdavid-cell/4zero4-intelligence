@@ -50,7 +50,7 @@ main{flex:999 1 560px;padding:24px clamp(16px,3vw,32px);display:grid;gap:18px;al
 const C = window.CAMPO, esc = C.esc, n = C.n, $ = (s) => document.querySelector(s);
 const sb = supabase.createClient(C.url, C.chave);
 const BASE = location.href.replace(/[^/]*([?#].*)?$/, "");
-const S = { eu: null, nivel: null, jobs: [], job: null, aba: "painel", filtro: "Todas", busca: "", praca: "" };
+const S = { eu: null, nivel: null, jobs: [], job: null, aba: "painel", filtro: "Todas", busca: "", praca: "", etapa: "" };
 const pode = (...nv) => nv.includes(S.nivel);
 const toast = (m, bad) => { const t = document.createElement("div"); t.className = "toast" + (bad ? " bad" : ""); t.textContent = m; document.body.append(t); setTimeout(() => t.remove(), 4500); };
 const ok = ({ error }, msg) => { if (error) { toast(error.message, true); return false; } if (msg) toast(msg); return true; };
@@ -59,7 +59,7 @@ $("#dlg").onclick = (e) => { if (e.target.id === "dlg") fechar(); };
 const copiar = async (t) => { try { await navigator.clipboard.writeText(t); toast("Link copiado"); } catch { prompt("Copie o link:", t); } };
 const zap = (tel, msg) => `https://wa.me/55${String(tel || "").replace(/\D/g, "").replace(/^55/, "")}?text=${encodeURIComponent(msg)}`;
 const CHIP = { "Realizada": "ok", "Em andamento": "warn", "Agendada": "", "Bar fechado": "bad", "Sem produto": "bad", "Remarcada": "warn", "Cancelada": "",
-  "Aprovado": "ok", "Em análise": "warn", "Solicitada": "warn", "NF enviada": "warn", "Aprovada": "ok", "Recusada": "bad", "Paga": "ok", "Cancelada": "", "Documento pendente": "bad", "Reprovado": "bad", "Inativo": "", "Criado": "", "Preenchendo": "warn", "Enviado": "ok", "Cancelado": "" };
+  "Aprovado": "ok", "Em análise": "warn", "Solicitada": "warn", "NF enviada": "warn", "Aprovada": "ok", "Recusada": "bad", "Paga": "ok", "Cancelada": "", "Cadastro em análise": "warn", "Sem diária": "", "Em ação": "warn", "Aguardando solicitação de NF": "bad", "NF solicitada": "bad", "NF em conferência": "warn", "Concluído": "ok", "Finalizado sem diária realizada": "", "Convite enviado": "", "Documento pendente": "bad", "Reprovado": "bad", "Inativo": "", "Criado": "", "Preenchendo": "warn", "Enviado": "ok", "Cancelado": "" };
 const brl = (v) => "R$ " + Number(v || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const dec = (v) => { let x = String(v ?? "").trim().replace(/[R$\s]/g, ""); if (x.includes(",")) x = x.replace(/\./g, "").replace(",", "."); return x === "" || isNaN(Number(x)) ? null : Number(x); };
 const chip = (t) => `<span class="chip ${CHIP[t] ?? ""}">${esc(t)}</span>`;
@@ -94,7 +94,7 @@ $("#bns").onclick = async () => {
 };
 
 /* ---------- navegação ---------- */
-const ABAS = [["painel", "Painel"], ["diarias", "Diárias"], ["promotores", "Promotores"], ["financeiro", "Financeiro"], ["jobs", "Ações (jobs)"], ["usuarios", "Usuários e acessos"]];
+const ABAS = [["painel", "Painel"], ["diarias", "Diárias"], ["promotores", "Promotores"], ["acompanhamento", "Acompanhamento"], ["financeiro", "Financeiro"], ["jobs", "Ações (jobs)"], ["usuarios", "Usuários e acessos"]];
 function menu() {
   $("#menu").innerHTML = ABAS.filter(([k]) => k !== "usuarios" || pode("gestor"))
     .map(([k, l]) => `<button data-a="${k}" class="${S.aba === k ? "on" : ""}">${l}</button>`).join("")
@@ -106,7 +106,7 @@ function menu() {
     if (data?.portal_token && w) w.location = `${BASE}portal.html?p=${data.portal_token}`; else { w?.close(); toast("Escolha uma ação primeiro.", true); }
   };
 }
-function abrir(a) { S.aba = a; menu(); ({ painel, diarias, promotores, financeiro, jobs, usuarios })[a](); }
+function abrir(a) { S.aba = a; menu(); ({ painel, diarias, promotores, acompanhamento, financeiro, jobs, usuarios })[a](); }
 async function carregarJobs() {
   const { data } = await sb.from("campo_v_jobs").select("*").order("inicio", { ascending: false });
   S.jobs = data || []; if (!S.job || !S.jobs.find((j) => j.id === S.job)) S.job = (S.jobs.find((j) => j.status === "Ativo") || S.jobs[0] || {}).id;
@@ -123,6 +123,9 @@ async function painel() {
     sb.from("campo_jobs").select("portal_token").eq("id", S.job).maybeSingle(),
     sb.from("campo_promotores").select("id,nome,status"),
   ]);
+  const { data: proc } = await sb.from("campo_v_processo").select("etapa,diarias").eq("job_id", S.job);
+  const et = {}; (proc || []).forEach((x) => { et[x.etapa] = (et[x.etapa] || 0) + 1; });
+  const partic = (proc || []).filter((x) => x.diarias > 0), concl = partic.filter((x) => x.etapa === "Concluído" || x.etapa === "Finalizado sem diária realizada").length;
   const al = {}; (ds || []).forEach((d) => { if (d.alerta) al[d.alerta] = (al[d.alerta] || 0) + 1; });
   const ORD = ["Agendada", "Em andamento", "Realizada", "Bar fechado", "Sem produto", "Remarcada", "Cancelada"];
   const st = {}; (ds || []).forEach((d) => { st[d.status] = (st[d.status] || 0) + 1; });
@@ -144,6 +147,9 @@ async function painel() {
       <div class="kpi"><span>Brindes entregues</span><b>${n(j.brindes_entregues)}</b><small>${n(j.brindes_enviados)} enviados${j.meta_brindes ? ` · meta ${n(j.meta_brindes)}` : ""}</small></div>
       <div class="kpi"><span>Pendências</span><b style="color:var(--red)">${n(j.alertas)}</b><small>para revisar</small></div>
     </section>
+    <div class="card"><div class="hd"><h2>Fechamento da ação</h2><small>${concl} de ${partic.length} promotor(es) concluídos · só conclui com a nota fiscal recebida</small></div><div class="bd row">
+      ${["Em ação", "Aguardando solicitação de NF", "NF solicitada", "NF em conferência", "Concluído"].map((e) => `<button class="btn ${et[e] && e !== "Concluído" && e !== "Em ação" ? "red" : "sec"}" data-etp="${esc(e)}">${esc(e)}: ${et[e] || 0}</button>`).join("")}
+    </div></div>
     <div class="grid2">
       <div class="card"><div class="hd"><h2>Situação das diárias</h2><small>clique para ver</small></div><div class="bd">
         ${ORD.filter((s) => st[s]).map((s) => `<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid #F1E8D0">${chip(s)}<button class="btn min" data-st="${esc(s)}">${st[s]} →</button></div>`).join("") || '<p class="muted">Nenhuma diária cadastrada.</p>'}
@@ -163,6 +169,7 @@ async function painel() {
   $("#main").querySelectorAll("[data-st]").forEach((b) => b.onclick = () => { S.filtro = "st:" + b.dataset.st; abrir("diarias"); });
   $("#main").querySelectorAll("[data-pr]").forEach((b) => b.onclick = () => abrir("promotores"));
   if ($("#cport")) $("#cport").onclick = () => copiar(portal);
+  $("#main").querySelectorAll("[data-etp]").forEach((b) => b.onclick = () => { S.etapa = b.dataset.etp; abrir("acompanhamento"); });
 }
 
 /* ---------- DIÁRIAS ---------- */
@@ -370,6 +377,77 @@ async function abrirPromotor(p) {
     const t = [...crypto.getRandomValues(new Uint8Array(16))].map((x) => x.toString(16).padStart(2, "0")).join("");
     if (ok(await sb.from("campo_promotores").update({ acesso_token: t }).eq("id", p.id), "Novo link gerado: o anterior parou de funcionar")) { p.acesso_token = t; abrirPromotor(p); }
   };
+}
+
+/* ---------- ACOMPANHAMENTO (processo de cada promotor) ---------- */
+const ETAPAS = ["Convite enviado", "Cadastro em análise", "Sem diária", "Em ação", "Aguardando solicitação de NF", "NF solicitada", "NF em conferência", "Concluído", "Finalizado sem diária realizada"];
+async function acompanhamento() {
+  await carregarJobs();
+  const ed = pode("gestor", "financeiro");
+  const [{ data: ps }, { data: cv }, { data: cfg }] = await Promise.all([
+    sb.from("campo_v_processo").select("*").eq("job_id", S.job).order("promotor"),
+    sb.from("campo_convites").select("id,nome,whatsapp,token,status,criado_em").eq("job_id", S.job).in("status", ["Criado", "Preenchendo"]),
+    sb.from("campo_config").select("valor").eq("chave", "nf").maybeSingle(),
+  ]);
+  const t = cfg?.valor || {};
+  const linhas = [...(cv || []).map((c) => ({ convite: true, promotor: c.nome, whatsapp: c.whatsapp, token: c.token, etapa: "Convite enviado", diarias: 0, diarias_realizadas: 0 })), ...(ps || [])];
+  const cont = {}; linhas.forEach((l) => { cont[l.etapa] = (cont[l.etapa] || 0) + 1; });
+  const fil = S.etapa && cont[S.etapa] ? S.etapa : "";
+  const lst = linhas.filter((l) => !fil || l.etapa === fil);
+  const part = (ps || []).filter((l) => l.diarias > 0);
+  const fechados = part.filter((l) => l.etapa === "Concluído" || l.etapa === "Finalizado sem diária realizada").length;
+  const PEND = ["Aguardando solicitação de NF", "NF solicitada", "NF em conferência"];
+  const pendNf = (ps || []).filter((l) => PEND.includes(l.etapa)).length;
+  const cobrar = (l) => `Olá, ${l.promotor.split(" ")[0]}! Aqui é a equipe da SEA. Sua nota fiscal referente à ação ${jobAtual().nome} ainda está pendente${l.emitir_ate ? ` (emitir até ${C.data(l.emitir_ate)})` : ""}${t.razao_social ? `, em nome de ${t.razao_social}` : ""}. Envie o PDF por este link: ${BASE}promotor.html?t=${l.acesso_token}`;
+  $("#main").innerHTML = `
+    <div class="row" style="justify-content:space-between;align-items:flex-end"><div><div class="eyebrow">Processo</div><h1>Acompanhamento dos promotores</h1></div>${seletorJob()}</div>
+    <div class="card" style="border-color:${part.length && fechados === part.length ? "var(--ok)" : "var(--red)"}"><div class="bd row" style="justify-content:space-between">
+      <div><b style="font:900 18px Montserrat,sans-serif;text-transform:uppercase">${part.length && fechados === part.length ? "Ação concluída" : "Ação em aberto"}</b>
+      <div class="muted">${fechados} de ${part.length} promotor(es) concluídos · a participação só conclui com a nota fiscal recebida e aprovada</div></div>
+      ${pendNf ? `<span class="chip bad">${pendNf} com nota fiscal pendente</span>` : '<span class="chip ok">Nenhuma nota pendente</span>'}</div></div>
+    <section class="kpis">${ETAPAS.filter((e) => cont[e]).map((e) => `<button class="kpi kcard ${fil === e ? "on" : ""}" data-et="${esc(e)}"><span>${esc(e)}</span><b>${cont[e]}</b></button>`).join("") || '<p class="muted">Nenhum promotor nesta ação ainda.</p>'}</section>
+    ${fil ? `<div><span class="chip red">${esc(fil)} <button class="btn min" id="lim" style="color:#fff;min-height:0">×</button></span></div>` : ""}
+    <div class="card"><div class="hd"><h2>${lst.length} pessoa(s)</h2><small>etapa atual de cada promotor nesta ação</small></div><div class="scroll">
+      <table class="stack"><thead><tr><th>Promotor</th><th>Etapa</th><th class="n">Diárias</th><th class="n">A solicitar</th><th>Nota fiscal</th><th>O que fazer</th></tr></thead><tbody>
+      ${lst.map((l) => {
+        let acao = "";
+        if (l.convite) acao = `<a class="btn sec" style="min-height:36px" target="_blank" rel="noopener" href="${esc(zap(l.whatsapp, `Olá, ${l.promotor.split(" ")[0]}! Lembrete da SEA: finalize seu cadastro por este link: ${BASE}promotor.html?c=${l.token}`))}">Lembrar cadastro</a>`;
+        else if (l.etapa === "Cadastro em análise") acao = `<button class="btn sec" style="min-height:36px" data-ab="${l.promotor_id}">Analisar cadastro</button>`;
+        else if (l.etapa === "Sem diária") acao = '<span class="muted">Escalar em Diárias</span>';
+        else if (l.etapa === "Em ação") acao = `<span class="muted">${l.diarias_abertas} diária(s) em aberto</span>`;
+        else if (l.etapa === "Aguardando solicitação de NF") acao = ed ? `<button class="btn red" style="min-height:36px" data-sol="${l.promotor_id}">Solicitar nota</button>` : '<span class="muted">Financeiro solicita a nota</span>';
+        else if (l.etapa === "NF solicitada") acao = `<a class="btn" style="min-height:36px" target="_blank" rel="noopener" href="${esc(zap(l.whatsapp, cobrar(l)))}">Cobrar nota no WhatsApp</a>`;
+        else if (l.etapa === "NF em conferência") acao = `<button class="btn sec" style="min-height:36px" data-fin="1">Conferir no Financeiro</button>`;
+        return `<tr><td><b>${esc(l.promotor)}</b><br><span class="muted">${esc(l.whatsapp || "")}${l.email ? " · " + esc(l.email) : ""}</span></td>
+          <td>${chip(l.etapa)}${l.alerta ? `<br><span class="chip bad">${esc(l.alerta)}</span>` : ""}</td>
+          <td class="n">${l.diarias_realizadas || 0} / ${l.diarias || 0}</td>
+          <td class="n">${l.diarias_sem_nf ? `${l.diarias_sem_nf} · ${brl(l.valor_sem_nf)}` : "—"}</td>
+          <td>${l.nf_status ? `${chip(l.nf_status)}${l.nf_valor_solicitado ? " " + brl(l.nf_valor_solicitado) : ""}${l.pago_em ? `<br><span class="muted">pago ${C.data(l.pago_em)}</span>` : ""}` : '<span class="muted">—</span>'}</td>
+          <td>${acao}</td></tr>`; }).join("") || '<tr><td colspan="6" class="muted">Ninguém nesta etapa.</td></tr>'}
+      </tbody></table></div></div>`;
+  ligaJob(acompanhamento);
+  $("#main").querySelectorAll("[data-et]").forEach((b) => b.onclick = () => { S.etapa = S.etapa === b.dataset.et ? "" : b.dataset.et; acompanhamento(); });
+  if ($("#lim")) $("#lim").onclick = () => { S.etapa = ""; acompanhamento(); };
+  $("#main").querySelectorAll("[data-fin]").forEach((b) => b.onclick = () => abrir("financeiro"));
+  $("#main").querySelectorAll("[data-ab]").forEach((b) => b.onclick = async () => {
+    const { data: p } = await sb.from("campo_promotores").select("*, campo_pracas(nome)").eq("id", b.dataset.ab).single();
+    if (p) abrirPromotor(p);
+  });
+  $("#main").querySelectorAll("[data-sol]").forEach((b) => b.onclick = () => {
+    const [de, ate] = janelaPadrao(), l = (ps || []).find((x) => x.promotor_id === b.dataset.sol);
+    $("#dlgc").innerHTML = `<div class="row" style="justify-content:space-between"><h1>Solicitar nota</h1><button class="btn sec" id="fx">Fechar</button></div>
+      <div class="card"><div class="bd"><b>${esc(l.promotor)}</b><br>${l.diarias_sem_nf} diária(s) realizada(s) · ${brl(l.valor_sem_nf)}</div></div>
+      ${Number(l.valor_sem_nf) ? "" : '<p class="chip bad" style="justify-self:start">Valor zerado: defina o valor da diária em Ações (jobs) antes.</p>'}
+      <div class="grid2"><label class="f">Emitir a partir de<input id="sde" type="date" value="${de}"></label><label class="f">Emitir até<input id="sate" type="date" value="${ate}"></label></div>
+      <button class="btn red" id="sok">Gerar solicitação</button>
+      <p class="muted" style="margin:0">Depois, use "Cobrar nota no WhatsApp" para enviar a mensagem com o link.</p>`;
+    $("#dlg").classList.remove("hidden"); $("#fx").onclick = fechar;
+    $("#sok").onclick = async () => {
+      const { error } = await sb.rpc("campo_gerar_nf", { p_job: S.job, p_de: $("#sde").value, p_ate: $("#sate").value, p_promotor: l.promotor_id });
+      if (error) return toast(error.message, true);
+      fechar(); toast("Solicitação gerada. Agora envie a mensagem ao promotor."); acompanhamento();
+    };
+  });
 }
 
 /* ---------- FINANCEIRO ---------- */
