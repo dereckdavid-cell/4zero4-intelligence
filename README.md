@@ -49,6 +49,22 @@ As regras valem no próprio banco (Row Level Security), não só nas telas.
 - `supabase/functions/` — `admin-usuarios`, `ia-sugerir`, `ia-ensinar`, `cadastro-fornecedor` (pública, sem login).
 - `cadastro.html` — portal do fornecedor (gerado de `src/_cadastro.html`). A tela interna fica em `src/_hom2.js`.
 
+## Módulo Campo (ações de campo)
+
+Acompanhamento de ações em PDV, no mesmo Supabase e com os mesmos usuários.
+
+| Parte | Onde fica |
+| --- | --- |
+| Backoffice (login do sistema) | `campo/index.html` |
+| Cadastro do promotor (`?c=` convite) e app do promotor (`?t=` link pessoal) | `campo/promotor.html` |
+| Portal do cliente, somente leitura (`?p=` link do job) | `campo/portal.html` |
+| Banco | `supabase/migrations/007` a `009` (tabelas `campo_*`) |
+| Funções públicas | `campo-cadastro-promotor`, `campo-promotor`, `campo-portal` |
+
+Acesso ao módulo por nível em `campo_acessos`: **gestor** (admin entra automático), **operador** (diárias, convites, aprovação de promotores, lançamentos) e **leitura**. Sem nível, o usuário não entra no Campo.
+
+Regras no banco: total de vendas calculado pelos SKUs; brindes entregues limitados ao saldo (saldo inicial + reposições); uma diária por PDV e data; alertas automáticos na visão `campo_v_diarias` (duplicidade, brindes acima da mecânica, reposição a confirmar, sem promotor, sem lançamento, data a confirmar). Fotos e documentos no bucket privado `campo`.
+
 ## Regras de desenvolvimento
 
 - Nunca colocar no código a chave de serviço do Supabase nem a chave do Gemini. A chave pública (anon) pode ficar no site: o acesso aos dados é controlado pelo banco.

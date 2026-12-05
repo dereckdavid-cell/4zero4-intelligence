@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SEA Campo · Promotor</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Montserrat:wght@800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="campo.css">
+<style>
+body{max-width:520px;margin:0 auto;min-height:100vh;background:var(--cream)}
+.top{background:var(--red);color:#fff;padding:18px 18px 14px;border-bottom:4px solid var(--gold)}
+.top .logo{font:900 18px Montserrat,sans-serif}.top .logo b{color:#F2D27A}
+.top .sub{font-size:13px;color:#F8DADD;margin-top:2px}
+.dots{display:flex;gap:4px;margin-top:8px}.dots i{flex:1;height:4px;border-radius:2px;background:var(--red2)}.dots i.on{background:var(--gold)}
+main{padding:18px;display:grid;gap:14px}
+.box{background:#fff;border:1.5px solid var(--gold);border-radius:14px;padding:14px}
+.chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.chips button{min-height:44px;border-radius:10px;border:1px solid #D9C79A;background:#fff;font-weight:600;cursor:pointer}
+.chips button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.doc{display:flex;justify-content:space-between;align-items:center;min-height:56px;padding:0 14px;border-radius:12px;border:1.5px dashed var(--gold);background:#fff;cursor:pointer;font-weight:600}
+.doc.ok{border:1.5px solid var(--ok);color:var(--ok)}
+.doc input{display:none}
+.chk{display:flex;gap:10px;align-items:flex-start;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px}
+.chk input{width:22px;height:22px;min-height:0;flex:none;margin:0;accent-color:var(--red)}
+.big{width:100%;min-height:52px;font-size:16px;font-weight:700}
+.dia{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:4px;text-align:left;width:100%;cursor:pointer}
+.dia.hoje{border:2px solid var(--red)}
+.step{display:flex;justify-content:space-between;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px 10px}
+.step .ctl{display:flex;align-items:center;gap:8px}
+.step button{width:44px;height:44px;border-radius:10px;border:1px solid #D9C79A;background:#fff;font-size:20px;cursor:pointer}
+.step input{width:72px;text-align:center;font-weight:700;padding:6px}
+.tot{background:var(--ink);color:#fff;border-radius:12px;padding:12px 14px;display:flex;justify-content:space-between;font-size:14px}
+.alert{border-radius:12px;padding:10px 12px;font-size:13px;background:var(--goldl);color:#5E4710}.alert.bad{background:var(--badl);color:var(--bad)}
+.thumbs{display:flex;gap:6px;flex-wrap:wrap}.thumbs img{width:64px;height:64px;object-fit:cover;border-radius:8px}
+</style>
+</head>
+<body>
+<div class="top"><div class="logo">SEA <b>CAMPO</b></div><div class="sub" id="sub">Carregando…</div><div class="dots" id="dots"></div></div>
+<main id="app"><p class="muted">Carregando…</p></main>
+<script src="config.js"></script>
+<script>
+{
+const C = window.CAMPO, esc = C.esc, $ = (s) => document.querySelector(s);
+const qs = new URLSearchParams(location.search);
+const app = $("#app"), sub = $("#sub"), dots = $("#dots");
+const toast = (m, bad) => { const t = document.createElement("div"); t.className = "toast" + (bad ? " bad" : ""); t.textContent = m; document.body.append(t); setTimeout(() => t.remove(), 4200); };
+const setDots = (n, tot) => { dots.innerHTML = tot ? Array.from({ length: tot }, (_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("") : ""; };
+
+/* ======================= CADASTRO (convite) ======================= */
+async function cadastro(token) {
+  const r = await C.fn("campo-cadastro-promotor", { acao: "abrir", token });
+  if (r.erro) { sub.textContent = "Convite"; app.innerHTML = `<div class="box">${esc(r.erro)}</div>`; return; }
+  if (r.enviado) { sub.textContent = "Cadastro"; app.innerHTML = `<div class="box"><h2>Cadastro já enviado</h2><p>Obrigado, ${esc(r.nome)}! A equipe da SEA está conferindo. Quando for aprovado, você recebe o link das suas ações.</p></div>`; return; }
+  const d = Object.assign({ nome: r.nome || "", whatsapp: r.whatsapp || "", email: r.email || "", praca_id: r.praca_id || "", dias: ["Qui", "Sex", "Sáb"], turnos: ["Noite"], camiseta: "M", aceites: {} }, r.rascunho || {});
+  const arqs = {};
+  let etapa = Math.min(Number(r.etapa) || 0, 4);
+  const NOMES = ["Convite", "Seus dados", "Documentos", "Disponibilidade", "Briefing e termos"];
+  const salvar = () => C.fn("campo-cadastro-promotor", { acao: "salvar", token, etapa, rascunho: d });
+  const ler = () => app.querySelectorAll("[data-k]").forEach((el) => { d[el.dataset.k] = el.value; });
+
+  function tela() {
+    sub.textContent = etapa === 0 ? "Convite recebido" : `Etapa ${etapa} de 4 · ${NOMES[etapa]}`;
+    setDots(etapa, 4);
+    const j = r.job || {};
+    if (etapa === 0) app.innerHTML = `
+      <div class="muted" style="color:var(--red);font-weight:700;text-transform:uppercase">Convite</div>
+      <h1>Olá, ${esc((d.nome || "").split(" ")[0])}! Você foi convidado para uma ação</h1>
+      <div class="box"><b>${esc([j.marca, j.nome].filter(Boolean).join(" · ") || "Ação SEA")}</b><br>
+        ${r.praca ? `Praça: ${esc(r.praca)}<br>` : ""}${j.inicio ? `Período: ${C.data(j.inicio)} a ${C.data(j.fim)}<br>` : ""}
+        <span class="muted">Convite enviado pela equipe SEA</span></div>
+      <p>Complete seu cadastro (uns 5 minutos). Você pode parar e voltar depois pelo mesmo link.</p>
+      <button class="btn big" id="ir">Começar cadastro</button>`;
+    if (etapa === 1) app.innerHTML = `
+      <h1>Seus dados</h1>
+      <label class="f">Nome completo<input data-k="nome" value="${esc(d.nome)}" autocomplete="name"></label>
+      <div class="grid2"><label class="f">CPF<input data-k="cpf" value="${esc(d.cpf || "")}" inputmode="numeric" placeholder="000.000.000-00"></label>
+      <label class="f">Nascimento<input data-k="nascimento" type="date" value="${esc(d.nascimento || "")}"></label></div>
+      <label class="f">WhatsApp<input data-k="whatsapp" value="${esc(d.whatsapp)}" inputmode="tel"></label>
+      <label class="f">E-mail (opcional)<input data-k="email" value="${esc(d.email)}" type="email"></label>
+      <label class="f">Cidade / bairro onde mora<input data-k="cidade" value="${esc(d.cidade || "")}"></label>
+      <div class="grid2"><label class="f">Camiseta<select data-k="camiseta">${["P", "M", "G", "GG", "XG"].map((t) => `<option ${d.camiseta === t ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+      <label class="f">Chave PIX (pagamento)<input data-k="pix" value="${esc(d.pix || "")}"></label></div>
+      <p class="muted">O CPF não pode ter dois cadastros. Ação com bebida alcoólica: só maiores de 18 anos.</p>
+      <button class="btn big" id="ir">Continuar</button>`;
+    if (etapa === 2) {
+      const DOCS = [["foto", "Foto de rosto (crachá)", true], ["doc_frente", "RG ou CNH · frente", true], ["doc_verso", "RG ou CNH · verso", false], ["comprovante", "Comprovante de residência", false]];
+      app.innerHTML = `<h1>Documentos</h1>${DOCS.map(([k, l, ob]) => `
+        <label class="doc ${arqs[k] ? "ok" : ""}"><span>${l}${ob ? " *" : ""}</span><span>${arqs[k] ? "✓ Enviado" : "+ Enviar"}</span>
+        <input type="file" accept="image/*,application/pdf" data-doc="${k}"></label>`).join("")}
+        <p class="muted">Toque para tirar a foto ou escolher da galeria. * obrigatório.</p>
+        <button class="btn big" id="ir">Continuar</button>`;
+      app.querySelectorAll("[data-doc]").forEach((inp) => inp.onchange = async () => {
+        try { arqs[inp.dataset.doc] = { campo: inp.dataset.doc, ...(await C.arquivo(inp.files[0])) }; tela(); } catch (e) { toast(e.message, true); }
+      });
+    }
+    if (etapa === 3) app.innerHTML = `
+      <h1>Disponibilidade</h1>
+      <div class="f" style="font-size:13px;font-weight:600">Dias que pode trabalhar</div>
+      <div class="chips">${["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"].map((x) => `<button type="button" data-dia="${x}" class="${d.dias.includes(x) ? "on" : ""}">${x}</button>`).join("")}</div>
+      <div class="f" style="font-size:13px;font-weight:600">Turnos</div>
+      <div class="chips" style="grid-template-columns:repeat(3,1fr)">${["Manhã", "Tarde", "Noite"].map((x) => `<button type="button" data-tur="${x}" class="${d.turnos.includes(x) ? "on" : ""}">${x}</button>`).join("")}</div>
+      <label class="f">Praça de atuação<select data-k="praca_id">${r.pracas.map((p) => `<option value="${p.id}" ${String(d.praca_id) === String(p.id) ? "selected" : ""}>${esc(p.nome)}</option>`).join("")}</select></label>
+      <button class="btn big" id="ir">Continuar</button>`;
+    if (etapa === 4) {
+      const T = [["briefing", "Li e entendi a mecânica da ação"], ["imagem", "Autorizo o uso da minha imagem nas fotos da ação"], ["lgpd", "Concordo com o tratamento dos meus dados pela SEA (LGPD), só para esta finalidade"], ["conduta", "Aceito o código de conduta: não oferecer bebida a menores de 18 anos e seguir as regras do PDV"]];
+      app.innerHTML = `<h1>Briefing e termos</h1>
+        <div class="tot" style="display:block;line-height:1.6"><b style="color:#F2D27A">Mecânica da ação</b><br>${esc(r.job?.mecanica || "Será apresentada pela equipe SEA.")}</div>
+        ${T.map(([k, l]) => `<label class="chk"><input type="checkbox" data-ac="${k}" ${d.aceites[k] ? "checked" : ""}><span>${l}</span></label>`).join("")}
+        <button class="btn red big" id="ir">Enviar cadastro</button>`;
+      app.querySelectorAll("[data-ac]").forEach((c) => c.onchange = () => { d.aceites[c.dataset.ac] = c.checked; });
+    }
+    app.querySelectorAll("[data-dia]").forEach((b) => b.onclick = () => { const x = b.dataset.dia; d.dias = d.dias.includes(x) ? d.dias.filter((y) => y !== x) : [...d.dias, x]; ler(); tela(); });
+    app.querySelectorAll("[data-tur]").forEach((b) => b.onclick = () => { const x = b.dataset.tur; d.turnos = d.turnos.includes(x) ? d.turnos.filter((y) => y !== x) : [...d.turnos, x]; ler(); tela(); });
+    $("#ir").onclick = avancar;
+    window.scrollTo(0, 0);
+  }
+
+  async function avancar() {
+    ler();
+    if (etapa === 1 && (!d.nome || String(d.cpf || "").replace(/\D/g, "").length !== 11 || String(d.whatsapp).replace(/\D/g, "").length < 10)) return toast("Preencha nome, CPF (11 números) e WhatsApp com DDD.", true);
+    if (etapa === 2 && (!arqs.foto || !arqs.doc_frente)) return toast("Envie a foto de rosto e a frente do documento.", true);
+    if (etapa < 4) { etapa++; salvar(); return tela(); }
+    const btn = $("#ir"); btn.disabled = true; btn.textContent = "Enviando…";
+    const res = await C.fn("campo-cadastro-promotor", {
+      acao: "enviar", token,
+      dados: { ...d, disponibilidade: { dias: d.dias, turnos: d.turnos } },
+      arquivos: Object.values(arqs),
+    });
+    if (res.erro) { btn.disabled = false; btn.textContent = "Enviar cadastro"; return toast(res.erro, true); }
+    setDots(4, 4); sub.textContent = "Concluído";
+    app.innerHTML = `<h1>Cadastro enviado!</h1><div class="box">✓ Dados pessoais<br>✓ Documentos (em análise)<br>✓ Disponibilidade<br>✓ Briefing e termos aceitos</div>
+      <p>A equipe da SEA vai conferir. Quando for aprovado, você recebe pelo WhatsApp o link com as suas ações.</p>`;
+  }
+  tela();
+}
+
+/* ======================= APP DO PROMOTOR ======================= */
+async function appPromotor(token) {
+  let A = null, atual = null;
+  const lanc = {}; // rascunho local por diária
+  const salvaLocal = () => { try { localStorage.setItem("campo_" + token, JSON.stringify(lanc)); } catch {} };
+  try { Object.assign(lanc, JSON.parse(localStorage.getItem("campo_" + token) || "{}")); } catch {}
+
+  async function carregar() {
+    const r = await C.fn("campo-promotor", { acao: "agenda", token });
+    if (r.erro) { sub.textContent = "Acesso"; app.innerHTML = `<div class="box">${esc(r.erro)}</div>`; return false; }
+    A = r; return true;
+  }
+  const job = (d) => A.jobs.find((j) => j.id === d.job_id) || {};
+  const skus = (d) => A.skus.filter((s) => s.job_id === d.job_id);
+
+  function agenda() {
+    atual = null; setDots(1, 4);
+    sub.textContent = `Promotor · ${A.promotor.nome}`;
+    const hoje = new Date().toLocaleDateString("sv-SE");
+    const ds = A.diarias;
+    app.innerHTML = `<h1>Minhas ações</h1>
+      ${ds.length ? ds.map((d) => {
+        const env = !!d.enviado_em;
+        return `<button class="dia ${d.data === hoje && !env ? "hoje" : ""}" data-id="${d.id}">
+          <span class="row" style="justify-content:space-between"><b>${esc(d.codigo)} · ${esc(d.pdv || "PDV a definir")}</b>
+          <span class="chip ${env ? "ok" : d.status === "Em andamento" ? "warn" : ""}">${env ? "Enviada" : esc(d.data === hoje ? (d.hora_inicio || "").slice(0, 5) || "Hoje" : C.data(d.data))}</span></span>
+          <span class="muted">${esc(d.endereco || "")}${d.praca ? " · " + esc(d.praca) : ""}</span>
+          <span style="font-size:13px">Mecânica: ${d.regra_qtd} un = 1 brinde · Saldo: ${d.saldo_atual}</span>
+          ${env ? `<span class="muted">${C.n(d.vendas_total)} vendas · ${C.n(d.brindes_entregues)} brindes</span>` : `<span style="color:var(--red);font-weight:700;font-size:13px">${d.checkin_em ? "Continuar lançamento →" : "Iniciar ação →"}</span>`}
+        </button>`; }).join("") : `<div class="box">Nenhuma ação na sua agenda por enquanto.</div>`}
+      <p class="muted">Seus lançamentos ficam guardados neste celular até você enviar.</p>`;
+    app.querySelectorAll("[data-id]").forEach((b) => b.onclick = () => {
+      const d = ds.find((x) => x.id === b.dataset.id); if (d.enviado_em) return;
+      atual = d; d.checkin_em ? lancamento() : checkin();
+    });
+  }
+
+  function checkin() {
+    const d = atual; setDots(2, 4); sub.textContent = `Check-in · ${d.codigo}`;
+    let foto = null, pos = null;
+    app.innerHTML = `<h1>Check-in</h1><b>${esc(d.codigo)} · ${esc(d.pdv || "")}</b>
+      <label class="doc" id="lf"><span>Foto da fachada *</span><span id="sf">+ Tirar foto</span><input type="file" accept="image/*" capture="environment" id="ff"></label>
+      <div class="box muted" id="gps">Localização: tocando em "Fazer check-in" o celular pede permissão.</div>
+      <label class="f">Saldo de brindes recebido no PDV<input id="saldo" inputmode="numeric" value="${d.saldo_inicial}"></label>
+      <button class="btn big" id="ir">Fazer check-in</button>
+      <button class="btn min" id="volta">← Voltar à agenda</button>`;
+    $("#ff").onchange = async (e) => { foto = await C.arquivo(e.target.files[0], 1400); $("#lf").classList.add("ok"); $("#sf").textContent = "✓ Foto pronta"; };
+    $("#volta").onclick = agenda;
+    $("#ir").onclick = async () => {
+      if (!foto) return toast("Tire a foto da fachada.", true);
+      const btn = $("#ir"); btn.disabled = true; btn.textContent = "Enviando…";
+      pos = await new Promise((ok) => navigator.geolocation ? navigator.geolocation.getCurrentPosition((p) => ok(p.coords), () => ok(null), { enableHighAccuracy: true, timeout: 12000 }) : ok(null));
+      const r = await C.fn("campo-promotor", { acao: "checkin", token, diaria_id: d.id, lat: pos?.latitude, lng: pos?.longitude, saldo: Number($("#saldo").value), foto });
+      if (r.erro) { btn.disabled = false; btn.textContent = "Fazer check-in"; return toast(r.erro, true); }
+      toast(r.distancia_m != null ? `Check-in feito · ${r.distancia_m} m do PDV` : "Check-in feito");
+      await carregar(); atual = A.diarias.find((x) => x.id === d.id); lancamento();
+    };
+  }
+
+  function lancamento() {
+    const d = atual, j = job(d), sk = skus(d); setDots(3, 4); sub.textContent = `Lançamento · ${d.codigo}`;
+    const L = lanc[d.id] ||= { v: Object.fromEntries(sk.map((s) => [s.id, (A.vendas.find((v) => v.diaria_id === d.id && v.sku_id === s.id) || {}).qtd || 0])), b: d.brindes_entregues || 0, rep: 0 };
+    const desenha = () => {
+      const total = sk.reduce((a, s) => a + (Number(L.v[s.id]) || 0), 0);
+      const base = sk.filter((s) => s.conta_brinde).reduce((a, s) => a + (Number(L.v[s.id]) || 0), 0);
+      const saldo = d.saldo_inicial + (d.reposicoes || 0) + (Number(L.rep) || 0);
+      const max = Math.floor(base / (d.regra_qtd || j.regra_qtd || 1));
+      let al = "";
+      if (L.b > saldo) al = `<div class="alert bad">Brindes passam do saldo (${saldo}). Informe a reposição recebida antes de enviar.</div>`;
+      else if (L.b > max) al = `<div class="alert">Pela mecânica (${d.regra_qtd} un = 1 brinde) o máximo seria ${max}. Se o dono mudou a mecânica, informe no encerramento.</div>`;
+      app.innerHTML = `<h1>Lançamento</h1><div class="muted">Vendas em unidades · o total é calculado automaticamente</div>
+        ${sk.map((s) => `<div class="step"><span>${esc(s.nome)}${s.conta_brinde ? "" : ' <small class="muted">(não conta brinde)</small>'}</span><span class="ctl">
+          <button data-m="${s.id}" aria-label="Diminuir">−</button><input data-v="${s.id}" inputmode="numeric" value="${L.v[s.id] || 0}"><button data-p="${s.id}" aria-label="Aumentar">+</button></span></div>`).join("")}
+        <div class="step"><b>Brindes entregues</b><span class="ctl"><button data-m="b" aria-label="Diminuir">−</button><input data-v="b" inputmode="numeric" value="${L.b}"><button data-p="b" aria-label="Aumentar">+</button></span></div>
+        <details><summary class="muted">Recebi reposição de brindes</summary><div class="step" style="margin-top:8px"><span>Reposição recebida</span><span class="ctl"><input data-v="rep" inputmode="numeric" value="${L.rep}"></span></div></details>
+        <div class="tot"><span>Total: <b>${C.n(total)} un</b></span><span>Saldo: <b>${saldo - L.b}</b></span></div>${al}
+        <button class="btn gold big" id="ir" ${L.b > saldo ? "disabled" : ""}>Salvar e encerrar</button>
+        <button class="btn sec" id="parcial">Salvar parcial</button>
+        <button class="btn min" id="volta">← Agenda</button>`;
+      const put = (k, v) => { v = Math.max(0, Math.floor(Number(v) || 0)); if (k === "b") L.b = v; else if (k === "rep") L.rep = v; else L.v[k] = v; salvaLocal(); desenha(); };
+      app.querySelectorAll("[data-p]").forEach((b) => b.onclick = () => put(b.dataset.p, (b.dataset.p === "b" ? L.b : L.v[b.dataset.p]) + 1));
+      app.querySelectorAll("[data-m]").forEach((b) => b.onclick = () => put(b.dataset.m, (b.dataset.m === "b" ? L.b : L.v[b.dataset.m]) - 1));
+      app.querySelectorAll("[data-v]").forEach((i) => i.onchange = () => put(i.dataset.v, i.value));
+      $("#volta").onclick = agenda;
+      $("#parcial").onclick = () => enviar(false);
+      $("#ir").onclick = () => enviar(true);
+    };
+    const enviar = async (fim) => {
+      const r = await C.fn("campo-promotor", { acao: "lancar", token, diaria_id: d.id, vendas: Object.entries(L.v).map(([sku_id, qtd]) => ({ sku_id, qtd })), brindes: L.b, reposicao: L.rep });
+      if (r.erro) return toast(r.erro, true);
+      L.rep = 0; d.reposicoes = r.diaria.reposicoes; d.saldo_atual = r.diaria.saldo_atual; salvaLocal();
+      toast("Lançamento salvo"); fim ? encerrar() : desenha();
+    };
+    desenha();
+  }
+
+  function encerrar() {
+    const d = atual; setDots(4, 4); sub.textContent = `Encerramento · ${d.codigo}`;
+    let st = "Realizada"; const fotos = [];
+    const desenha = () => {
+      app.innerHTML = `<h1>Encerramento</h1><div style="font-weight:600;font-size:13px">Como foi a ação?</div>
+        <div class="chips" style="grid-template-columns:repeat(2,1fr)">${["Realizada", "Bar fechado", "Sem produto", "Remarcada"].map((x) => `<button data-st="${x}" class="${st === x ? "on" : ""}">${x}</button>`).join("")}</div>
+        <label class="f">Mecânica aplicada (unidades por brinde)<input id="regra" inputmode="numeric" value="${d.regra_qtd}"></label>
+        <label class="f">Ocorrências<textarea id="oc" placeholder="Ex.: dono pediu 3 garrafas por brinde; movimento fraco até 19h"></textarea></label>
+        <label class="doc ${fotos.length >= 3 ? "ok" : ""}"><span>Fotos da ativação (mín. 3)</span><span>${fotos.length} foto(s) +</span><input type="file" accept="image/*" multiple id="ff"></label>
+        <button class="btn red big" id="ir">Enviar ação</button><button class="btn min" id="volta">← Voltar ao lançamento</button>`;
+      app.querySelectorAll("[data-st]").forEach((b) => b.onclick = () => { st = b.dataset.st; keep(); desenha(); });
+      const oc = $("#oc"), rg = $("#regra"); oc.value = encerrar._oc || ""; rg.value = encerrar._rg || d.regra_qtd;
+      function keep() { encerrar._oc = $("#oc").value; encerrar._rg = $("#regra").value; }
+      $("#ff").onchange = async (e) => { keep(); for (const f of e.target.files) { if (fotos.length < 8) fotos.push(await C.arquivo(f, 1400)); } desenha(); };
+      $("#volta").onclick = lancamento;
+      $("#ir").onclick = async () => {
+        keep(); const btn = $("#ir"); btn.disabled = true; btn.textContent = "Enviando…";
+        const r = await C.fn("campo-promotor", { acao: "encerrar", token, diaria_id: d.id, status: st, regra_qtd: Number(encerrar._rg), ocorrencia: encerrar._oc, fotos });
+        if (r.erro) { btn.disabled = false; btn.textContent = "Enviar ação"; return toast(r.erro, true); }
+        delete lanc[d.id]; salvaLocal(); encerrar._oc = ""; encerrar._rg = "";
+        toast("Ação enviada. Obrigado!"); await carregar(); agenda();
+      };
+    };
+    desenha();
+  }
+
+  if (await carregar()) agenda();
+}
+
+if (qs.get("c")) cadastro(qs.get("c"));
+else if (qs.get("t")) appPromotor(qs.get("t"));
+else { sub.textContent = "Link incompleto"; app.innerHTML = `<div class="box">Abra pelo link que a equipe da SEA enviou.</div>`; }
+}
+</script>
+</body>
+</html>
