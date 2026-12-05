@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Portal do cliente · SEA</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Montserrat:wght@800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="campo.css">
+<style>
+header{background:var(--red);color:#fff;padding:16px max(4vw,16px);border-bottom:4px solid var(--gold);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+header .logo{font:900 20px Montserrat,sans-serif}header .logo b{color:#F2D27A}
+header .sub{font-size:13px;color:#F8DADD}
+main{max-width:1280px;margin:0 auto;padding:24px max(4vw,16px) 48px;display:grid;gap:18px}
+.eyebrow{color:var(--red);font-weight:700;font-size:13px;text-transform:uppercase}
+.filtros{display:flex;gap:8px;flex-wrap:wrap}
+.filtros label{background:var(--gold2);border-radius:10px;padding:6px 10px;font-size:12px;font-weight:700;text-transform:uppercase;display:grid;gap:4px}
+.filtros select{border:1.5px solid var(--red);min-width:150px}
+.cols{display:flex;flex-wrap:wrap;gap:16px}.cols>*{flex:1 1 380px}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.gal a{display:block;aspect-ratio:1;border-radius:8px;overflow:hidden;background:var(--line)}
+.gal img{width:100%;height:100%;object-fit:cover}
+.oc{border-bottom:1px solid #F1E8D0;padding:8px 0;font-size:14px}
+</style>
+</head>
+<body>
+<header><div><div class="logo">SEA <b>CAMPO</b></div><div class="sub" id="cli">Portal do cliente</div></div><div class="sub" id="upd"></div></header>
+<main id="m"><p class="muted">Carregando…</p></main>
+<script src="config.js"></script>
+<script>
+{
+const C = window.CAMPO, esc = C.esc, n = C.n;
+const token = new URLSearchParams(location.search).get("p");
+const m = document.getElementById("m");
+let R = null, f = { praca: "", ini: "", fim: "" };
+
+function render() {
+  const j = R.job;
+  const ds = R.diarias.filter((d) => (!f.praca || d.praca === f.praca) && (!f.ini || (d.data && d.data >= f.ini)) && (!f.fim || (d.data && d.data <= f.fim)));
+  const real = ds.filter((d) => d.status === "Realizada");
+  const prev = ds.filter((d) => d.status !== "Cancelada").length;
+  const vend = real.reduce((a, d) => a + d.vendas_total, 0);
+  const brin = real.reduce((a, d) => a + d.brindes_entregues, 0);
+  const env = ds.reduce((a, d) => a + d.saldo_inicial + (d.reposicoes || 0), 0);
+  const pdvs = new Set(real.map((d) => d.pdv)).size;
+  const pr = {}; real.forEach((d) => { const k = d.uf || "—"; (pr[k] ||= { v: 0, b: 0 }); pr[k].v += d.vendas_total; pr[k].b += d.brindes_entregues; });
+  const prs = Object.entries(pr).sort((a, b) => b[1].v - a[1].v); const mx = Math.max(1, ...prs.map(([, x]) => x.v));
+  const mixT = R.mix.reduce((a, s) => a + s.qtd, 0) || 1;
+  const top = [...real].sort((a, b) => b.vendas_total - a.vendas_total).slice(0, 10);
+  const pracas = [...new Set(R.diarias.map((d) => d.praca).filter(Boolean))].sort();
+  const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
+  m.innerHTML = `
+  <div class="row" style="justify-content:space-between;align-items:flex-end">
+    <div><div class="eyebrow">${esc(j.marca || "")} · ${esc(j.nome)}</div><h1>Resultado da ação</h1>
+    <div class="muted">${esc(j.mecanica || "")}${j.inicio ? ` · ${C.data(j.inicio)} a ${C.data(j.fim)}` : ""}</div></div>
+    <div class="filtros">
+      <label>Praça<select id="fp"><option value="">Todas</option>${pracas.map((p) => `<option ${f.praca === p ? "selected" : ""}>${esc(p)}</option>`).join("")}</select></label>
+      <label>De<input type="date" id="fi" value="${f.ini}"></label><label>Até<input type="date" id="ff" value="${f.fim}"></label>
+    </div></div>
+  <section class="kpis">
+    <div class="kpi"><span>Ações realizadas</span><b>${n(real.length)} / ${n(prev)}</b><small>${pct(real.length, prev)}% do cronograma</small></div>
+    <div class="kpi"><span>PDVs visitados</span><b>${n(pdvs)}</b><small>${prs.length} praça(s)</small></div>
+    <div class="kpi"><span>Vendas</span><b>${n(vend)} un</b><small>média de ${n(real.length ? Math.round(vend / real.length) : 0)} por ação</small></div>
+    <div class="kpi"><span>${esc(j.brinde || "Brindes")} entregues</span><b>${n(brin)}</b><small>${j.meta_brindes ? `${pct(brin, j.meta_brindes)}% da meta (${n(j.meta_brindes)})` : `${pct(brin, env)}% do enviado`}</small></div>
+    <div class="kpi"><span>Vendas por brinde</span><b>${brin ? (vend / brin).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) : "—"}</b><small>mecânica: ${j.regra_qtd} un</small></div>
+  </section>
+  <div class="cols">
+    <div class="card"><div class="hd"><h2>Vendas e brindes por praça</h2><small>■ vendas &nbsp; <span style="color:var(--gold)">■</span> brindes</small></div><div class="bd">
+      ${prs.map(([uf, x]) => `<div class="bar"><b>${esc(uf)}</b><span style="display:grid;gap:3px"><i style="width:${x.v / mx * 100}%"></i><i class="g" style="width:${x.b / mx * 100}%"></i></span><span class="n" style="text-align:right">${n(x.v)} · <span style="color:var(--red)">${n(x.b)}</span></span></div>`).join("") || '<p class="muted">Sem ações realizadas no filtro.</p>'}
+    </div></div>
+    <div class="card"><div class="hd"><h2>Mix de produtos</h2></div><div class="bd">
+      ${R.mix.map((s) => `<div class="bar" style="grid-template-columns:130px 1fr 80px"><span>${esc(s.nome)}</span><i style="width:${Math.max(1, s.qtd / mixT * 100)}%"></i><span class="n" style="text-align:right">${n(s.qtd)}</span></div>`).join("")}
+      <p class="muted">Mix de toda a ação (o filtro de praça não se aplica aqui).</p>
+    </div></div>
+  </div>
+  <div class="card"><div class="hd"><h2>Destaques por PDV</h2><small>${n(real.length)} ações realizadas</small></div><div class="scroll">
+    <table class="stack"><thead><tr><th>Ação</th><th>PDV</th><th>Praça</th><th>Data</th><th class="n">Vendas</th><th class="n">Brindes</th><th class="n">Fotos</th></tr></thead><tbody>
+    ${top.map((d) => `<tr><td><b>${esc(d.codigo)}</b></td><td>${esc(d.pdv || "")}</td><td>${esc(d.uf || "")}</td><td>${C.data(d.data)}</td><td class="n">${n(d.vendas_total)}</td><td class="n">${n(d.brindes_entregues)}</td><td class="n">${d.fotos}</td></tr>`).join("")}
+    </tbody></table></div></div>
+  <div class="cols">
+    <div class="card"><div class="hd"><h2>Ocorrências</h2></div><div class="bd" style="max-height:420px;overflow:auto">
+      ${R.ocorrencias.filter((o) => !f.praca || ds.some((d) => d.codigo === o.codigo)).slice(0, 40).map((o) => `<div class="oc"><b>${esc(o.codigo)} · ${esc(o.pdv || "")}</b><br>${esc(o.texto)}</div>`).join("") || '<p class="muted">Nenhuma ocorrência.</p>'}
+    </div></div>
+    <div class="card"><div class="hd"><h2>Galeria</h2><small>${R.fotos.length} fotos recentes</small></div><div class="bd">
+      <div class="gal">${R.fotos.map((p) => `<a href="${esc(p.url)}" target="_blank" rel="noopener" title="${esc(p.codigo + " · " + (p.pdv || ""))}"><img src="${esc(p.url)}" alt="${esc(p.tipo + " · " + (p.pdv || ""))}" loading="lazy"></a>`).join("") || '<p class="muted">As fotos enviadas pelo app aparecem aqui.</p>'}</div>
+    </div></div>
+  </div>`;
+  document.getElementById("fp").onchange = (e) => { f.praca = e.target.value; render(); };
+  document.getElementById("fi").onchange = (e) => { f.ini = e.target.value; render(); };
+  document.getElementById("ff").onchange = (e) => { f.fim = e.target.value; render(); };
+}
+
+(async () => {
+  if (!token) { m.innerHTML = '<div class="card"><div class="bd">Link incompleto. Peça o link do portal à equipe da SEA.</div></div>'; return; }
+  R = await C.fn("campo-portal", { token });
+  if (R.erro) { m.innerHTML = `<div class="card"><div class="bd">${esc(R.erro)}</div></div>`; return; }
+  document.getElementById("cli").textContent = `Portal do cliente · ${R.job.cliente} / ${R.job.marca || ""}`;
+  document.getElementById("upd").textContent = "Atualizado em " + new Date(R.gerado_em).toLocaleString("pt-BR");
+  render();
+})();
+}
+</script>
+</body>
+</html>
