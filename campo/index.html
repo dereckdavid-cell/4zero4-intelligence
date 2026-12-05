@@ -207,6 +207,15 @@ async function editarDiaria(id) {
     sb.from("campo_ocorrencias").select("*").eq("diaria_id", id).order("em"),
     sb.from("campo_fotos").select("*").eq("diaria_id", id).order("em"),
   ]) : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }];
+  let linkAcao = "", zapAcao = "";
+  if (id && d.promotor_id) {
+    const { data: pm } = await sb.from("campo_promotores").select("nome,whatsapp,status,acesso_token").eq("id", d.promotor_id).maybeSingle();
+    if (pm && pm.status === "Aprovado") {
+      linkAcao = `${BASE}promotor.html?t=${pm.acesso_token}&d=${encodeURIComponent(d.codigo)}`;
+      const quando = [C.data(d.data), (d.hora_inicio || "").slice(0, 5)].filter((x) => x && x !== "—").join(" às ");
+      zapAcao = zap(pm.whatsapp, `Olá, ${pm.nome.split(" ")[0]}! Sua ação ${d.codigo}: ${d.pdv || ""}${d.endereco ? " (" + d.endereco + ")" : ""}${quando ? ", " + quando : ""}. Mecânica: ${d.regra_qtd} un = 1 brinde. Saldo: ${d.saldo_inicial}. Ao chegar no bar, abra este link para fazer o check-in e iniciar: ${linkAcao}`);
+    }
+  }
   const fotos = [];
   for (const f of fs || []) {
     if (/^https?:/.test(f.arquivo)) fotos.push({ ...f, url: f.arquivo });
@@ -231,6 +240,11 @@ async function editarDiaria(id) {
     <label class="f">Observações<textarea id="dob" ${dis}>${esc(d.obs || "")}</textarea></label>
     ${ed ? '<button class="btn red" id="dsave">Salvar diária</button>' : ""}
     ${id ? `
+    <div class="card"><div class="hd"><h2>Link da ação para o promotor</h2><small>check-in e início</small></div><div class="bd">
+      ${linkAcao ? `<div class="row"><a class="btn red" href="${esc(zapAcao)}" target="_blank" rel="noopener">Enviar por WhatsApp</a><button class="btn sec" id="cla">Copiar link</button><a class="btn min" href="${esc(linkAcao)}" target="_blank" rel="noopener">Abrir ↗</a></div>
+        <p class="muted" style="margin:8px 0 0">O promotor abre o link no bar e cai direto no check-in desta diária.</p>`
+      : `<p class="muted" style="margin:0">${d.promotor_id ? "O promotor desta diária ainda não foi aprovado." : "Escolha o promotor acima e salve a diária para gerar o link."}</p>`}
+    </div></div>
     <div class="card"><div class="hd"><h2>Vendas (unidades)</h2><small>total ${n(d.vendas_total)}</small></div><div class="bd grid2">
       ${(sks || []).map((s) => `<label class="f">${esc(s.nome)}<input data-sku="${s.id}" inputmode="numeric" value="${((vs || []).find((v) => v.sku_id === s.id) || {}).qtd || 0}" ${dis}></label>`).join("")}
       ${ed ? '<button class="btn" id="vsave">Salvar vendas</button>' : ""}</div></div>
@@ -255,6 +269,7 @@ async function editarDiaria(id) {
       if (ok(r, "Diária criada")) { id = r.data.id; reabre(); }
     }
   };
+  if ($("#cla")) $("#cla").onclick = () => copiar(linkAcao);
   if ($("#vsave")) $("#vsave").onclick = async () => {
     const linhas = [...document.querySelectorAll("[data-sku]")].map((i) => ({ diaria_id: id, sku_id: i.dataset.sku, qtd: Math.max(0, Number(i.value) || 0) }));
     if (ok(await sb.from("campo_vendas").upsert(linhas), "Vendas salvas")) reabre();

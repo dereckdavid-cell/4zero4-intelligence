@@ -281,7 +281,13 @@ async function appPromotor(token) {
     desenha();
   }
 
-  if (await carregar()) agenda();
+  if (await carregar()) {
+    // link da ação (?t=…&d=CÓDIGO): abre direto no check-in ou no lançamento daquela diária
+    const alvo = (qs.get("d") || "").toUpperCase();
+    const d = alvo && A.diarias.find((x) => x.codigo.toUpperCase() === alvo);
+    if (d && !d.enviado_em) { atual = d; d.checkin_em ? lancamento() : checkin(); }
+    else { agenda(); if (alvo && d && d.enviado_em) toast(`${d.codigo} já foi enviada.`); else if (alvo && !d) toast(`${alvo} não está na sua agenda.`, true); }
+  }
 }
 
 if (qs.get("c")) cadastro(qs.get("c"));
