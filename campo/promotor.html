@@ -45,11 +45,6 @@ const qs = new URLSearchParams(location.search);
 const app = $("#app"), sub = $("#sub"), dots = $("#dots");
 const toast = (m, bad) => { const t = document.createElement("div"); t.className = "toast" + (bad ? " bad" : ""); t.textContent = m; document.body.append(t); setTimeout(() => t.remove(), 4200); };
 const idade = (iso) => (Date.now() - new Date(iso + "T12:00:00").getTime()) / (365.25 * 864e5);
-const cpfOk = (c) => {
-  if (c.length !== 11 || /^(\d)\1+$/.test(c)) return false;
-  const dv = (k) => { let s = 0; for (let i = 0; i < k; i++) s += Number(c[i]) * (k + 1 - i); const r = (s * 10) % 11; return r === 10 ? 0 : r; };
-  return dv(9) === Number(c[9]) && dv(10) === Number(c[10]);
-};
 const setDots = (n, tot) => { dots.innerHTML = tot ? Array.from({ length: tot }, (_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("") : ""; };
 
 /* ======================= CADASTRO (convite) ======================= */
@@ -58,15 +53,14 @@ async function cadastro(token) {
   if (r.erro) { sub.textContent = "Convite"; app.innerHTML = `<div class="box">${esc(r.erro)}</div>`; return; }
   if (r.enviado) { sub.textContent = "Cadastro"; app.innerHTML = `<div class="box"><h2>Cadastro já enviado</h2><p>Obrigado, ${esc(r.nome)}! A equipe da SEA está conferindo. Quando for aprovado, você recebe o link das suas ações.</p></div>`; return; }
   const d = Object.assign({ nome: r.nome || "", whatsapp: r.whatsapp || "", email: r.email || "", praca_id: r.praca_id || "", dias: ["Qui", "Sex", "Sáb"], turnos: ["Noite"], camiseta: "M", aceites: {} }, r.rascunho || {});
-  const arqs = {};
-  let etapa = Math.min(Number(r.etapa) || 0, 4);
-  const NOMES = ["Convite", "Seus dados", "Documentos", "Disponibilidade", "Briefing e termos"];
+  let etapa = Math.min(Number(r.etapa) || 0, 3);
+  const NOMES = ["Convite", "Seus dados", "Disponibilidade", "Briefing e termos"];
   const salvar = () => C.fn("campo-cadastro-promotor", { acao: "salvar", token, etapa, rascunho: d });
   const ler = () => app.querySelectorAll("[data-k]").forEach((el) => { d[el.dataset.k] = el.value; });
 
   function tela() {
-    sub.textContent = etapa === 0 ? "Convite recebido" : `Etapa ${etapa} de 4 · ${NOMES[etapa]}`;
-    setDots(etapa, 4);
+    sub.textContent = etapa === 0 ? "Convite recebido" : `Etapa ${etapa} de 3 · ${NOMES[etapa]}`;
+    setDots(etapa, 3);
     const j = r.job || {};
     if (etapa === 0) app.innerHTML = `
       <div class="muted" style="color:var(--red);font-weight:700;text-transform:uppercase">Convite</div>
@@ -74,32 +68,20 @@ async function cadastro(token) {
       <div class="box"><b>${esc([j.marca, j.nome].filter(Boolean).join(" · ") || "Ação SEA")}</b><br>
         ${r.praca ? `Praça: ${esc(r.praca)}<br>` : ""}${j.inicio ? `Período: ${C.data(j.inicio)} a ${C.data(j.fim)}<br>` : ""}
         <span class="muted">Convite enviado pela equipe SEA</span></div>
-      <p>Complete seu cadastro (uns 5 minutos). Você pode parar e voltar depois pelo mesmo link.</p>
+      <p>São só 3 passos rápidos. Você pode parar e voltar depois pelo mesmo link.</p>
       <button class="btn big" id="ir">Começar cadastro</button>`;
     if (etapa === 1) app.innerHTML = `
       <h1>Seus dados</h1>
-      <label class="f">Nome completo<input data-k="nome" value="${esc(d.nome)}" autocomplete="name"></label>
-      <div class="grid2"><label class="f">CPF<input data-k="cpf" value="${esc(d.cpf || "")}" inputmode="numeric" placeholder="000.000.000-00"></label>
-      <label class="f">Nascimento<input data-k="nascimento" type="date" value="${esc(d.nascimento || "")}" max="${new Date(Date.now() - 18 * 365.25 * 864e5).toLocaleDateString("sv-SE")}"></label></div>
-      <label class="f">WhatsApp<input data-k="whatsapp" value="${esc(d.whatsapp)}" inputmode="tel"></label>
-      <label class="f">E-mail (opcional)<input data-k="email" value="${esc(d.email)}" type="email"></label>
-      <label class="f">Cidade / bairro onde mora<input data-k="cidade" value="${esc(d.cidade || "")}"></label>
-      <div class="grid2"><label class="f">Camiseta<select data-k="camiseta">${["P", "M", "G", "GG", "XG"].map((t) => `<option ${d.camiseta === t ? "selected" : ""}>${t}</option>`).join("")}</select></label>
-      <label class="f">Chave PIX (pagamento)<input data-k="pix" value="${esc(d.pix || "")}"></label></div>
-      <p class="muted">O CPF não pode ter dois cadastros. Ação com bebida alcoólica: só maiores de 18 anos.</p>
+      <label class="f">Nome completo *<input data-k="nome" value="${esc(d.nome)}" autocomplete="name"></label>
+      <label class="f">Data de nascimento *<input data-k="nascimento" type="date" value="${esc(d.nascimento || "")}" max="${new Date(Date.now() - 18 * 365.25 * 864e5).toLocaleDateString("sv-SE")}"></label>
+      <label class="f">WhatsApp *<input data-k="whatsapp" value="${esc(d.whatsapp)}" inputmode="tel" placeholder="(11) 90000-0000"></label>
+      <label class="f">E-mail *<input data-k="email" value="${esc(d.email)}" type="email" autocomplete="email"></label>
+      <div class="grid2"><label class="f">Cidade / bairro<input data-k="cidade" value="${esc(d.cidade || "")}"></label>
+      <label class="f">Camiseta<select data-k="camiseta">${["P", "M", "G", "GG", "XG"].map((t) => `<option ${d.camiseta === t ? "selected" : ""}>${t}</option>`).join("")}</select></label></div>
+      <label class="f">CNPJ / MEI (opcional)<input data-k="cnpj" value="${esc(d.cnpj || "")}" inputmode="numeric" placeholder="Se tiver. Será pedido para emitir a nota fiscal"></label>
+      <p class="muted">* obrigatório. Ação com bebida alcoólica: só maiores de 18 anos.</p>
       <button class="btn big" id="ir">Continuar</button>`;
-    if (etapa === 2) {
-      const DOCS = [["foto", "Foto de rosto (crachá)", true], ["doc_frente", "RG ou CNH · frente", true], ["doc_verso", "RG ou CNH · verso", false], ["comprovante", "Comprovante de residência", false]];
-      app.innerHTML = `<h1>Documentos</h1>${DOCS.map(([k, l, ob]) => `
-        <label class="doc ${arqs[k] ? "ok" : ""}"><span>${l}${ob ? " *" : ""}</span><span>${arqs[k] ? "✓ Enviado" : "+ Enviar"}</span>
-        <input type="file" accept="image/*,application/pdf" data-doc="${k}"></label>`).join("")}
-        <p class="muted">Toque para tirar a foto ou escolher da galeria. * obrigatório.</p>
-        <button class="btn big" id="ir">Continuar</button>`;
-      app.querySelectorAll("[data-doc]").forEach((inp) => inp.onchange = async () => {
-        try { arqs[inp.dataset.doc] = { campo: inp.dataset.doc, ...(await C.arquivo(inp.files[0])) }; tela(); } catch (e) { toast(e.message, true); }
-      });
-    }
-    if (etapa === 3) app.innerHTML = `
+    if (etapa === 2) app.innerHTML = `
       <h1>Disponibilidade</h1>
       <div class="f" style="font-size:13px;font-weight:600">Dias que pode trabalhar</div>
       <div class="chips">${["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"].map((x) => `<button type="button" data-dia="${x}" class="${d.dias.includes(x) ? "on" : ""}">${x}</button>`).join("")}</div>
@@ -107,8 +89,8 @@ async function cadastro(token) {
       <div class="chips" style="grid-template-columns:repeat(3,1fr)">${["Manhã", "Tarde", "Noite"].map((x) => `<button type="button" data-tur="${x}" class="${d.turnos.includes(x) ? "on" : ""}">${x}</button>`).join("")}</div>
       <label class="f">Praça de atuação<select data-k="praca_id">${r.pracas.map((p) => `<option value="${p.id}" ${String(d.praca_id) === String(p.id) ? "selected" : ""}>${esc(p.nome)}</option>`).join("")}</select></label>
       <button class="btn big" id="ir">Continuar</button>`;
-    if (etapa === 4) {
-      const T = [["briefing", "Li e entendi a mecânica da ação"], ["imagem", "Autorizo o uso da minha imagem nas fotos da ação"], ["lgpd", "Concordo com o tratamento dos meus dados pela SEA (LGPD), só para esta finalidade"], ["conduta", "Aceito o código de conduta: não oferecer bebida a menores de 18 anos e seguir as regras do PDV"]];
+    if (etapa === 3) {
+      const T = [["briefing", "Li e entendi a mecânica da ação"], ["imagem", "Autorizo o uso da minha imagem nas fotos da ação"], ["lgpd", "Concordo com o uso dos meus dados de contato pela SEA, só para esta finalidade (LGPD)"], ["conduta", "Aceito o código de conduta: não oferecer bebida a menores de 18 anos e seguir as regras do PDV"]];
       app.innerHTML = `<h1>Briefing e termos</h1>
         <div class="tot" style="display:block;line-height:1.6"><b style="color:#F2D27A">Mecânica da ação</b><br>${esc(r.job?.mecanica || "Será apresentada pela equipe SEA.")}</div>
         ${T.map(([k, l]) => `<label class="chk"><input type="checkbox" data-ac="${k}" ${d.aceites[k] ? "checked" : ""}><span>${l}</span></label>`).join("")}
@@ -117,7 +99,7 @@ async function cadastro(token) {
     }
     if (etapa > 0) {
       const v = document.createElement("button");
-      v.className = "btn sec"; v.type = "button"; v.id = "voltar"; v.textContent = "← Voltar";
+      v.className = "btn sec"; v.type = "button"; v.textContent = "← Voltar";
       app.append(v);
       v.onclick = () => { ler(); etapa--; salvar(); tela(); };
     }
@@ -130,29 +112,25 @@ async function cadastro(token) {
   async function avancar() {
     ler();
     if (etapa === 1) {
-      if (!d.nome || String(d.cpf || "").replace(/\D/g, "").length !== 11 || String(d.whatsapp).replace(/\D/g, "").length < 10) return toast("Preencha nome, CPF (11 números) e WhatsApp com DDD.", true);
-      if (!cpfOk(String(d.cpf).replace(/\D/g, ""))) return toast("CPF inválido. Confira os 11 números.", true);
+      if (String(d.nome || "").trim().split(/\s+/).length < 2) return toast("Preencha o nome completo (nome e sobrenome).", true);
       if (!d.nascimento) return toast("Informe a data de nascimento.", true);
       const id = idade(d.nascimento);
       if (!(id >= 18 && id < 100)) return toast(`Pela data informada (${C.data(d.nascimento)}), a idade fica ${Math.max(0, Math.floor(id))} anos. Confira a data: o cadastro é só para maiores de 18 anos.`, true);
+      if (String(d.whatsapp).replace(/\D/g, "").length < 10) return toast("Informe o WhatsApp com DDD.", true);
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(d.email || "").trim())) return toast("Informe um e-mail válido.", true);
+      const cn = String(d.cnpj || "").replace(/\D/g, "");
+      if (cn && cn.length !== 14) return toast("O CNPJ tem 14 números. Confira ou deixe em branco.", true);
     }
-    if (etapa === 2 && (!arqs.foto || !arqs.doc_frente)) return toast("Envie a foto de rosto e a frente do documento.", true);
-    if (etapa < 4) { etapa++; salvar(); return tela(); }
+    if (etapa < 3) { etapa++; salvar(); return tela(); }
     const btn = $("#ir"); btn.disabled = true; btn.textContent = "Enviando…";
-    const res = await C.fn("campo-cadastro-promotor", {
-      acao: "enviar", token,
-      dados: { ...d, disponibilidade: { dias: d.dias, turnos: d.turnos } },
-      arquivos: Object.values(arqs),
-    });
+    const res = await C.fn("campo-cadastro-promotor", { acao: "enviar", token, dados: { ...d, disponibilidade: { dias: d.dias, turnos: d.turnos } } });
     if (res.erro) {
       btn.disabled = false; btn.textContent = "Enviar cadastro"; toast(res.erro, true);
-      // erro em dado pessoal ou documento: volta direto para a etapa certa
-      if (/CPF|WhatsApp|nome|18 anos/i.test(res.erro)) { etapa = 1; tela(); }
-      else if (/Envie|arquivo|foto|PDF/i.test(res.erro)) { etapa = 2; tela(); }
+      if (/nome|nascimento|18 anos|WhatsApp|e-mail|CNPJ/i.test(res.erro)) { etapa = 1; tela(); }
       return;
     }
-    setDots(4, 4); sub.textContent = "Concluído";
-    app.innerHTML = `<h1>Cadastro enviado!</h1><div class="box">✓ Dados pessoais<br>✓ Documentos (em análise)<br>✓ Disponibilidade<br>✓ Briefing e termos aceitos</div>
+    setDots(3, 3); sub.textContent = "Concluído";
+    app.innerHTML = `<h1>Cadastro enviado!</h1><div class="box">✓ Seus dados<br>✓ Disponibilidade<br>✓ Briefing e termos aceitos</div>
       <p>A equipe da SEA vai conferir. Quando for aprovado, você recebe pelo WhatsApp o link com as suas ações.</p>`;
   }
   tela();
@@ -178,7 +156,14 @@ async function appPromotor(token) {
     sub.textContent = `Promotor · ${A.promotor.nome}`;
     const hoje = new Date().toLocaleDateString("sv-SE");
     const ds = A.diarias;
-    app.innerHTML = `<h1>Minhas ações</h1>
+    const ns = A.notas || [];
+    const STN = { "Solicitada": ["bad", "Enviar nota"], "Recusada": ["bad", "Corrigir e reenviar"], "NF enviada": ["warn", "Em conferência"], "Aprovada": ["ok", "Aprovada"], "Paga": ["ok", "Paga"] };
+    const blocoNotas = ns.length ? `<div class="box" style="border-color:var(--red)"><b style="font:900 14px Montserrat,sans-serif;text-transform:uppercase">Notas fiscais</b>
+      ${ns.map((x) => `<button class="dia" data-nf="${x.id}" style="margin-top:8px">
+        <span class="row" style="justify-content:space-between"><b>${esc(x.job_nome)}</b><span class="chip ${STN[x.status]?.[0] || ""}">${esc(STN[x.status]?.[1] || x.status)}</span></span>
+        <span style="font-size:13px">${x.diarias} diária(s) · <b>R$ ${Number(x.valor).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</b></span>
+        <span class="muted">Emitir entre ${C.data(x.emitir_de)} e ${C.data(x.emitir_ate)}${x.previsao_pagamento ? ` · pagamento previsto ${C.data(x.previsao_pagamento)}` : ""}</span></button>`).join("")}</div>` : "";
+    app.innerHTML = `${blocoNotas}<h1>Minhas ações</h1>
       ${ds.length ? ds.map((d) => {
         const env = !!d.enviado_em;
         return `<button class="dia ${d.data === hoje && !env ? "hoje" : ""}" data-id="${d.id}">
@@ -189,10 +174,47 @@ async function appPromotor(token) {
           ${env ? `<span class="muted">${C.n(d.vendas_total)} vendas · ${C.n(d.brindes_entregues)} brindes</span>` : `<span style="color:var(--red);font-weight:700;font-size:13px">${d.checkin_em ? "Continuar e finalizar →" : "Iniciar ação →"}</span>`}
         </button>`; }).join("") : `<div class="box">Nenhuma ação na sua agenda por enquanto.</div>`}
       <p class="muted">Seus lançamentos ficam guardados neste celular até você enviar.</p>`;
+    app.querySelectorAll("[data-nf]").forEach((b) => b.onclick = () => nota(ns.find((x) => x.id === b.dataset.nf)));
     app.querySelectorAll("[data-id]").forEach((b) => b.onclick = () => {
       const d = ds.find((x) => x.id === b.dataset.id); if (d.enviado_em) return;
       atual = d; d.checkin_em ? lancamento() : checkin();
     });
+  }
+
+  function nota(x) {
+    setDots(0, 0); sub.textContent = "Nota fiscal";
+    const t = A.tomador || {}, pode = ["Solicitada", "Recusada"].includes(x.status);
+    const brl = (v) => "R$ " + Number(v || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 });
+    let arq = null;
+    app.innerHTML = `<h1>Nota fiscal</h1>
+      <div class="box"><b>${esc(x.job_nome)}</b><br>${x.diarias} diária(s) realizada(s) · valor: <b>${brl(x.valor)}</b><br>
+        <span class="muted">Emitir entre <b>${C.data(x.emitir_de)}</b> e <b>${C.data(x.emitir_ate)}</b></span></div>
+      ${x.status === "Recusada" ? `<div class="alert bad">Nota recusada: ${esc(x.motivo_recusa || "fale com o financeiro")}. Corrija e envie de novo.</div>` : ""}
+      <div class="tot" style="display:block;line-height:1.7"><b style="color:#F2D27A">Dados para emitir a nota</b><br>
+        ${t.razao_social ? `Tomador: ${esc(t.razao_social)}<br>` : ""}${t.cnpj ? `CNPJ: ${esc(t.cnpj)}<br>` : ""}${t.endereco ? `Endereço: ${esc(t.endereco)}<br>` : ""}
+        ${t.descricao_servico ? `Descrição: ${esc(t.descricao_servico)}<br>` : ""}${t.razao_social ? "" : "Os dados da SEA para a nota serão informados pelo financeiro.<br>"}
+        <span style="color:#F8DADD">${esc(t.instrucoes || "")}</span></div>
+      ${pode ? `
+      ${A.promotor.cnpj ? "" : '<label class="f">Seu CNPJ / MEI (emissor da nota)<input id="ncnpj" inputmode="numeric"></label>'}
+      <div class="grid2"><label class="f">Número da nota<input id="nnum"></label>
+      <label class="f">Data de emissão<input id="nemi" type="date" min="${x.emitir_de}" max="${x.emitir_ate}"></label></div>
+      <label class="f">Valor da nota (R$)<input id="nval" inputmode="decimal" value="${Number(x.valor).toFixed(2).replace(".", ",")}"></label>
+      <label class="doc" id="lnf"><span>Arquivo da nota (PDF) *</span><span id="snf">+ Anexar</span><input type="file" accept="application/pdf,.xml,image/*" id="fnf"></label>
+      <button class="btn red big" id="env">Enviar nota fiscal</button>` : `
+      <div class="box">Situação: <b>${esc(x.status)}</b>${x.nf_numero ? ` · nota nº ${esc(x.nf_numero)}` : ""}${x.nf_emissao ? ` emitida em ${C.data(x.nf_emissao)}` : ""}
+        ${x.previsao_pagamento ? `<br>Pagamento previsto: <b>${C.data(x.previsao_pagamento)}</b>` : ""}${x.pago_em ? `<br>Pago em ${C.data(x.pago_em)}` : ""}</div>`}
+      <button class="btn sec" id="vol">← Minhas ações</button>`;
+    $("#vol").onclick = agenda;
+    if (!pode) return;
+    $("#fnf").onchange = async (e) => { const f = e.target.files[0]; if (!f) return; arq = await C.arquivo(f, 2000); if (/pdf|xml/i.test(f.type)) arq.mime = f.type.includes("xml") ? "application/xml" : "application/pdf"; $("#lnf").classList.add("ok"); $("#snf").textContent = "✓ " + f.name; };
+    $("#env").onclick = async () => {
+      if (!arq) return toast("Anexe o arquivo da nota.", true);
+      const btn = $("#env"); btn.disabled = true; btn.textContent = "Enviando…";
+      const r = await C.fn("campo-promotor", { acao: "enviar_nf", token, nf_id: x.id, numero: $("#nnum").value, emissao: $("#nemi").value, valor: $("#nval").value, cnpj: $("#ncnpj")?.value, arquivo: arq });
+      if (r.erro) { btn.disabled = false; btn.textContent = "Enviar nota fiscal"; return toast(r.erro, true); }
+      toast(r.valor_diferente ? "Nota enviada. O valor ficou diferente do solicitado: o financeiro vai conferir." : "Nota enviada. Obrigado!");
+      await carregar(); agenda();
+    };
   }
 
   function checkin() {

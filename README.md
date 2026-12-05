@@ -58,10 +58,14 @@ Acompanhamento de ações em PDV, no mesmo Supabase e com os mesmos usuários.
 | Backoffice (login do sistema) | `campo/index.html` |
 | Cadastro do promotor (`?c=` convite) e app do promotor (`?t=` link pessoal) | `campo/promotor.html` |
 | Portal do cliente, somente leitura (`?p=` link do job) | `campo/portal.html` |
-| Banco | `supabase/migrations/007` a `009` (tabelas `campo_*`) |
+| Banco | `supabase/migrations/007` a `011` (tabelas `campo_*`) |
 | Funções públicas | `campo-cadastro-promotor`, `campo-promotor`, `campo-portal` |
 
-Acesso ao módulo por nível em `campo_acessos`: **gestor** (admin entra automático), **operador** (diárias, convites, aprovação de promotores, lançamentos) e **leitura**. Sem nível, o usuário não entra no Campo.
+Acesso ao módulo por nível em `campo_acessos`: **gestor** (admin entra automático), **operador** (diárias, convites, aprovação de promotores, lançamentos), **financeiro** (notas fiscais e pagamentos; perfil "financeiro" do sistema entra automático) e **leitura**. Sem nível, o usuário não entra no Campo.
+
+Cadastro do promotor: nome completo, data de nascimento (18+), WhatsApp e e-mail; CNPJ/MEI opcional. Sem CPF e sem documentos.
+
+Financeiro: ao fim da ação, `campo_gerar_nf` cria uma solicitação de nota por promotor (diárias realizadas × valor da diária) com período de emissão. O promotor envia a nota (PDF) pelo próprio link; o financeiro aprova, recusa com motivo ou marca como paga. Previsão de pagamento pela data de emissão: 1–7 → dia 21, 8–14 → dia 28, 15–20 → dia 14 do mês seguinte.
 
 Regras no banco: total de vendas calculado pelos SKUs; brindes entregues limitados ao saldo (saldo inicial + reposições); uma diária por PDV e data; alertas automáticos na visão `campo_v_diarias` (duplicidade, brindes acima da mecânica, reposição a confirmar, sem promotor, sem lançamento, data a confirmar). Fotos e documentos no bucket privado `campo`.
 

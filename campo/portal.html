@@ -31,11 +31,11 @@ main{max-width:1280px;margin:0 auto;padding:24px max(4vw,16px) 48px;display:grid
 const C = window.CAMPO, esc = C.esc, n = C.n;
 const token = new URLSearchParams(location.search).get("p");
 const m = document.getElementById("m");
-let R = null, f = { praca: "", ini: "", fim: "" };
+let R = null, f = { praca: "", pdv: "", ini: "", fim: "" }, fotosPdv = null;
 
 function render() {
   const j = R.job;
-  const ds = R.diarias.filter((d) => (!f.praca || d.praca === f.praca) && (!f.ini || (d.data && d.data >= f.ini)) && (!f.fim || (d.data && d.data <= f.fim)));
+  const ds = R.diarias.filter((d) => (!f.praca || d.praca === f.praca) && (!f.pdv || d.pdv_id === f.pdv) && (!f.ini || (d.data && d.data >= f.ini)) && (!f.fim || (d.data && d.data <= f.fim)));
   const real = ds.filter((d) => d.status === "Realizada");
   const prev = ds.filter((d) => d.status !== "Cancelada").length;
   const vend = real.reduce((a, d) => a + d.vendas_total, 0);
@@ -44,7 +44,11 @@ function render() {
   const pdvs = new Set(real.map((d) => d.pdv)).size;
   const pr = {}; real.forEach((d) => { const k = d.uf || "—"; (pr[k] ||= { v: 0, b: 0 }); pr[k].v += d.vendas_total; pr[k].b += d.brindes_entregues; });
   const prs = Object.entries(pr).sort((a, b) => b[1].v - a[1].v); const mx = Math.max(1, ...prs.map(([, x]) => x.v));
-  const mixT = R.mix.reduce((a, s) => a + s.qtd, 0) || 1;
+  const mix = R.skus.map((nome) => ({ nome, qtd: real.reduce((a, d) => a + (d.vendas_sku[nome] || 0), 0) }));
+  const mixT = mix.reduce((a, s) => a + s.qtd, 0) || 1;
+  const pdvsLista = [...new Map(R.diarias.filter((d) => d.pdv_id && (!f.praca || d.praca === f.praca)).map((d) => [d.pdv_id, d.pdv])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  const doPdv = f.pdv ? ds : [];
+  const galeria = f.pdv ? (fotosPdv || []) : R.fotos;
   const top = [...real].sort((a, b) => b.vendas_total - a.vendas_total).slice(0, 10);
   const pracas = [...new Set(R.diarias.map((d) => d.praca).filter(Boolean))].sort();
   const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
@@ -54,6 +58,7 @@ function render() {
     <div class="muted">${esc(j.mecanica || "")}${j.inicio ? ` · ${C.data(j.inicio)} a ${C.data(j.fim)}` : ""}</div></div>
     <div class="filtros">
       <label>Praça<select id="fp"><option value="">Todas</option>${pracas.map((p) => `<option ${f.praca === p ? "selected" : ""}>${esc(p)}</option>`).join("")}</select></label>
+      <label>Bar (PDV)<select id="fpdv"><option value="">Todos</option>${pdvsLista.map(([id, nome]) => `<option value="${esc(id)}" ${f.pdv === id ? "selected" : ""}>${esc(nome)}</option>`).join("")}</select></label>
       <label>De<input type="date" id="fi" value="${f.ini}"></label><label>Até<input type="date" id="ff" value="${f.fim}"></label>
     </div></div>
   <section class="kpis">
@@ -68,23 +73,45 @@ function render() {
       ${prs.map(([uf, x]) => `<div class="bar"><b>${esc(uf)}</b><span style="display:grid;gap:3px"><i style="width:${x.v / mx * 100}%"></i><i class="g" style="width:${x.b / mx * 100}%"></i></span><span class="n" style="text-align:right">${n(x.v)} · <span style="color:var(--red)">${n(x.b)}</span></span></div>`).join("") || '<p class="muted">Sem ações realizadas no filtro.</p>'}
     </div></div>
     <div class="card"><div class="hd"><h2>Mix de produtos</h2></div><div class="bd">
-      ${R.mix.map((s) => `<div class="bar" style="grid-template-columns:130px 1fr 80px"><span>${esc(s.nome)}</span><i style="width:${Math.max(1, s.qtd / mixT * 100)}%"></i><span class="n" style="text-align:right">${n(s.qtd)}</span></div>`).join("")}
-      <p class="muted">Mix de toda a ação (o filtro de praça não se aplica aqui).</p>
+      ${mix.map((s) => `<div class="bar" style="grid-template-columns:130px 1fr 80px"><span>${esc(s.nome)}</span><i style="width:${Math.max(1, s.qtd / mixT * 100)}%"></i><span class="n" style="text-align:right">${n(s.qtd)}</span></div>`).join("")}
+      <p class="muted">Segue os filtros acima.</p>
     </div></div>
   </div>
+  ${f.pdv ? `<div class="card" style="border-color:var(--red)"><div class="hd" style="background:var(--red)"><h2>${esc(doPdv[0]?.pdv || "PDV")}</h2><small style="color:#fff">${esc(doPdv[0]?.endereco || "")}${doPdv[0]?.praca ? " · " + esc(doPdv[0].praca) : ""}</small></div><div class="bd" style="display:grid;gap:16px">
+    ${doPdv.map((d) => `<div style="display:grid;gap:8px;border-bottom:1px solid var(--line);padding-bottom:14px">
+      <div class="row" style="justify-content:space-between"><b>${esc(d.codigo)} · ${C.data(d.data)}${d.hora_inicio ? " · " + esc(d.hora_inicio.slice(0, 5)) : ""}</b><span class="chip ${d.status === "Realizada" ? "ok" : d.status === "Agendada" ? "" : "warn"}">${esc(d.status)}</span></div>
+      <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">
+        <div class="kpi"><span>Vendas</span><b>${n(d.vendas_total)} un</b></div>
+        <div class="kpi"><span>${esc(j.brinde || "Brindes")}</span><b>${n(d.brindes_entregues)}</b><small>mecânica ${d.regra_qtd} un = 1</small></div>
+        <div class="kpi"><span>Saldo de brindes</span><b>${n(d.saldo_atual)}</b><small>recebido ${n(d.saldo_inicial + (d.reposicoes || 0))}${d.reposicoes ? ` (com ${n(d.reposicoes)} de reposição)` : ""}</small></div>
+        <div class="kpi"><span>Check-in</span><b style="font-size:20px">${d.checkin_em ? new Date(d.checkin_em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "—"}</b><small>${d.fotos} foto(s)</small></div>
+      </div>
+      <table><thead><tr><th>Produto</th><th class="n">Unidades</th></tr></thead><tbody>${R.skus.map((k) => `<tr><td>${esc(k)}</td><td class="n">${n(d.vendas_sku[k] || 0)}</td></tr>`).join("")}<tr><td><b>Total</b></td><td class="n"><b>${n(d.vendas_total)}</b></td></tr></tbody></table>
+      ${R.ocorrencias.filter((o) => o.diaria_id === d.id).map((o) => `<div class="oc"><b>${esc(o.tipo)}</b> · ${esc(o.texto)}</div>`).join("")}
+    </div>`).join("") || '<p class="muted">Nenhuma ação neste bar com os filtros atuais.</p>'}
+    <div><h2 style="margin-bottom:8px">Fotos deste bar</h2><div class="gal">${fotosPdv === null ? '<p class="muted">Carregando fotos…</p>' : galeria.map((p) => `<a href="${esc(p.url)}" target="_blank" rel="noopener" title="${esc(p.codigo + " · " + p.tipo)}"><img src="${esc(p.url)}" alt="${esc(p.tipo + " · " + (p.pdv || ""))}" loading="lazy"></a>`).join("") || '<p class="muted">Sem fotos.</p>'}</div></div>
+  </div></div>` : ""}
   <div class="card"><div class="hd"><h2>Destaques por PDV</h2><small>${n(real.length)} ações realizadas</small></div><div class="scroll">
     <table class="stack"><thead><tr><th>Ação</th><th>PDV</th><th>Praça</th><th>Data</th><th class="n">Vendas</th><th class="n">Brindes</th><th class="n">Fotos</th></tr></thead><tbody>
-    ${top.map((d) => `<tr><td><b>${esc(d.codigo)}</b></td><td>${esc(d.pdv || "")}</td><td>${esc(d.uf || "")}</td><td>${C.data(d.data)}</td><td class="n">${n(d.vendas_total)}</td><td class="n">${n(d.brindes_entregues)}</td><td class="n">${d.fotos}</td></tr>`).join("")}
+    ${top.map((d) => `<tr><td><b>${esc(d.codigo)}</b></td><td><button class="btn min" style="padding:0;min-height:0;text-align:left" data-pdv="${esc(d.pdv_id)}">${esc(d.pdv || "")}</button></td><td>${esc(d.uf || "")}</td><td>${C.data(d.data)}</td><td class="n">${n(d.vendas_total)}</td><td class="n">${n(d.brindes_entregues)}</td><td class="n">${d.fotos}</td></tr>`).join("")}
     </tbody></table></div></div>
   <div class="cols">
     <div class="card"><div class="hd"><h2>Ocorrências</h2></div><div class="bd" style="max-height:420px;overflow:auto">
       ${R.ocorrencias.filter((o) => !f.praca || ds.some((d) => d.codigo === o.codigo)).slice(0, 40).map((o) => `<div class="oc"><b>${esc(o.codigo)} · ${esc(o.pdv || "")}</b><br>${esc(o.texto)}</div>`).join("") || '<p class="muted">Nenhuma ocorrência.</p>'}
     </div></div>
-    <div class="card"><div class="hd"><h2>Galeria</h2><small>${R.fotos.length} fotos recentes</small></div><div class="bd">
-      <div class="gal">${R.fotos.map((p) => `<a href="${esc(p.url)}" target="_blank" rel="noopener" title="${esc(p.codigo + " · " + (p.pdv || ""))}"><img src="${esc(p.url)}" alt="${esc(p.tipo + " · " + (p.pdv || ""))}" loading="lazy"></a>`).join("") || '<p class="muted">As fotos enviadas pelo app aparecem aqui.</p>'}</div>
+    <div class="card"><div class="hd"><h2>Galeria</h2><small>${f.pdv ? galeria.length + " foto(s) deste bar" : R.fotos.length + " fotos recentes"}</small></div><div class="bd">
+      <div class="gal">${galeria.map((p) => `<a href="${esc(p.url)}" target="_blank" rel="noopener" title="${esc(p.codigo + " · " + (p.pdv || ""))}"><img src="${esc(p.url)}" alt="${esc(p.tipo + " · " + (p.pdv || ""))}" loading="lazy"></a>`).join("") || '<p class="muted">As fotos enviadas pelo app aparecem aqui.</p>'}</div>
     </div></div>
   </div>`;
-  document.getElementById("fp").onchange = (e) => { f.praca = e.target.value; render(); };
+  document.getElementById("fp").onchange = (e) => { f.praca = e.target.value; f.pdv = ""; render(); };
+  const porPdv = async (id) => {
+    f.pdv = id; fotosPdv = null; render(); if (!id) return;
+    const r = await C.fn("campo-portal", { token, acao: "fotos", diarias: R.diarias.filter((d) => d.pdv_id === id).map((d) => d.id) });
+    if (f.pdv === id) { fotosPdv = r.fotos || []; render(); }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  document.getElementById("fpdv").onchange = (e) => porPdv(e.target.value);
+  m.querySelectorAll("[data-pdv]").forEach((b) => b.onclick = () => porPdv(b.dataset.pdv));
   document.getElementById("fi").onchange = (e) => { f.ini = e.target.value; render(); };
   document.getElementById("ff").onchange = (e) => { f.fim = e.target.value; render(); };
 }
