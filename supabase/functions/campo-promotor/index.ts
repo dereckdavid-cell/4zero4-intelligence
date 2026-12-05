@@ -33,9 +33,45 @@ Deno.serve(async (req) => {
     const b = await req.json();
     const token = txt(b.token, 64);
     if (!/^[a-f0-9]{32}$/.test(token)) return json({ erro: "Link inválido." }, 404);
-    const { data: pr } = await db.from("campo_promotores").select("id,nome,status").eq("acesso_token", token).maybeSingle();
+    const { data: pr } = await db.from("campo_promotores").select("id,nome,status,cnpj_num").eq("acesso_token", token).maybeSingle();
     if (!pr) return json({ erro: "Link inválido. Peça um novo para a equipe da SEA." }, 404);
-    if (pr.status !== "Aprovado") return json({ erro: "Seu cadastro ainda está em análise. Assim que for aprovado, este link libera suas ações." }, 403);
+    // Inativo ainda acessa para enviar notas fiscais pendentes; ações só para Aprovado
+    if (pr.status !== "Aprovado" && pr.status !== "Inativo") return json({ erro: "Seu cadastro ainda está em análise. Assim que for aprovado, este link libera suas ações." }, 403);
+
+    if (b.acao === "agenda" || b.acao === "notas") {
+      const { data: nfs } = await db.from("campo_v_nf")
+        .select("id,job_nome,diarias,valor,emitir_de,emitir_ate,status,nf_numero,nf_emissao,nf_valor,motivo_recusa,previsao_pagamento,pago_em")
+        .eq("promotor_id", pr.id).neq("status", "Cancelada").order("criado_em", { ascending: false }).limit(20);
+      const { data: cfg } = await db.from("campo_config").select("valor").eq("chave", "nf").maybeSingle();
+      if (b.acao === "notas" || pr.status !== "Aprovado")
+        return json({ promotor: { nome: pr.nome, cnpj: pr.cnpj_num }, diarias: [], jobs: [], skus: [], vendas: [], notas: nfs || [], tomador: cfg?.valor || {} });
+      (b as any)._notas = nfs || []; (b as any)._tomador = cfg?.valor || {};
+    }
+
+    if (b.acao === "enviar_nf") {
+      const { data: nf } = await db.from("campo_nf").select("*").eq("id", txt(b.nf_id, 40)).eq("promotor_id", pr.id).maybeSingle();
+      if (!nf) return json({ erro: "Solicitação de nota não encontrada." }, 404);
+      if (!["Solicitada", "Recusada"].includes(nf.status)) return json({ erro: "Esta nota já foi enviada." }, 409);
+      const numero = txt(b.numero, 40);
+      const emissao = /^\d{4}-\d{2}-\d{2}$/.test(String(b.emissao || "")) ? String(b.emissao) : null;
+      const valor = Math.round(Number(String(b.valor ?? "").replace(",", ".")) * 100) / 100;
+      if (!numero) return json({ erro: "Informe o número da nota." }, 400);
+      if (!emissao) return json({ erro: "Informe a data de emissão da nota." }, 400);
+      if (emissao < nf.emitir_de || emissao > nf.emitir_ate)
+        return json({ erro: `A nota precisa ser emitida entre ${nf.emitir_de.split("-").reverse().join("/")} e ${nf.emitir_ate.split("-").reverse().join("/")}.` }, 400);
+      if (!(valor > 0)) return json({ erro: "Informe o valor da nota." }, 400);
+      const a = b.arquivo || {};
+      const ext: Record<string, string> = { "application/pdf": "pdf", "text/xml": "xml", "application/xml": "xml", "image/jpeg": "jpg", "image/png": "png" };
+      if (!a.b64 || !ext[a.mime]) return json({ erro: "Anexe a nota em PDF (ou XML/foto)." }, 400);
+      if (String(a.b64).length > 9_000_000) return json({ erro: "Arquivo maior que 6 MB." }, 400);
+      const path = `nf/${pr.id}/${nf.id}-${Date.now()}.${ext[a.mime]}`;
+      const { error: eu } = await db.storage.from("campo").upload(path, b64bytes(String(a.b64)), { contentType: a.mime });
+      if (eu) throw eu;
+      const cnpj = String(b.cnpj || "").replace(/\D/g, "");
+      if (cnpj.length === 14 && !pr.cnpj_num) await db.from("campo_promotores").update({ cnpj_num: cnpj }).eq("id", pr.id);
+      await db.from("campo_nf").update({ status: "NF enviada", nf_numero: numero, nf_emissao: emissao, nf_valor: valor, nf_arquivo: path, nf_enviada_em: new Date().toISOString(), motivo_recusa: null }).eq("id", nf.id);
+      return json({ ok: true, valor_diferente: valor !== Number(nf.valor) });
+    }
 
     // diária do próprio promotor
     const minha = async (id: string) => {
@@ -52,9 +88,10 @@ Deno.serve(async (req) => {
       const { data: sk } = jobs.length ? await db.from("campo_skus").select("id,job_id,nome,conta_brinde,ordem").in("job_id", jobs).order("ordem") : { data: [] };
       const ids = (ds || []).map((d: any) => d.id);
       const { data: vs } = ids.length ? await db.from("campo_vendas").select("diaria_id,sku_id,qtd").in("diaria_id", ids) : { data: [] };
-      return json({ promotor: { nome: pr.nome }, diarias: ds || [], jobs: js || [], skus: sk || [], vendas: vs || [] });
+      return json({ promotor: { nome: pr.nome, cnpj: pr.cnpj_num }, diarias: ds || [], jobs: js || [], skus: sk || [], vendas: vs || [], notas: (b as any)._notas || [], tomador: (b as any)._tomador || {} });
     }
 
+    if (pr.status !== "Aprovado") return json({ erro: "Seu acesso às ações está inativo. Fale com a equipe da SEA." }, 403);
     const d = await minha(txt(b.diaria_id, 40));
     if (!d) return json({ erro: "Ação não encontrada na sua agenda." }, 404);
     if (d.enviado_em) return json({ erro: "Esta ação já foi enviada. Para corrigir, fale com o backoffice." }, 409);

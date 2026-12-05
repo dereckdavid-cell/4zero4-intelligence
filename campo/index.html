@@ -50,7 +50,7 @@ main{flex:999 1 560px;padding:24px clamp(16px,3vw,32px);display:grid;gap:18px;al
 const C = window.CAMPO, esc = C.esc, n = C.n, $ = (s) => document.querySelector(s);
 const sb = supabase.createClient(C.url, C.chave);
 const BASE = location.href.replace(/[^/]*([?#].*)?$/, "");
-const S = { eu: null, nivel: null, jobs: [], job: null, aba: "painel", filtro: "Todas", busca: "", praca: "" };
+const S = { eu: null, nivel: null, jobs: [], job: null, aba: "painel", filtro: "Todas", busca: "", praca: "", etapa: "" };
 const pode = (...nv) => nv.includes(S.nivel);
 const toast = (m, bad) => { const t = document.createElement("div"); t.className = "toast" + (bad ? " bad" : ""); t.textContent = m; document.body.append(t); setTimeout(() => t.remove(), 4500); };
 const ok = ({ error }, msg) => { if (error) { toast(error.message, true); return false; } if (msg) toast(msg); return true; };
@@ -59,7 +59,9 @@ $("#dlg").onclick = (e) => { if (e.target.id === "dlg") fechar(); };
 const copiar = async (t) => { try { await navigator.clipboard.writeText(t); toast("Link copiado"); } catch { prompt("Copie o link:", t); } };
 const zap = (tel, msg) => `https://wa.me/55${String(tel || "").replace(/\D/g, "").replace(/^55/, "")}?text=${encodeURIComponent(msg)}`;
 const CHIP = { "Realizada": "ok", "Em andamento": "warn", "Agendada": "", "Bar fechado": "bad", "Sem produto": "bad", "Remarcada": "warn", "Cancelada": "",
-  "Aprovado": "ok", "Em análise": "warn", "Documento pendente": "bad", "Reprovado": "bad", "Inativo": "", "Criado": "", "Preenchendo": "warn", "Enviado": "ok", "Cancelado": "" };
+  "Aprovado": "ok", "Em análise": "warn", "Solicitada": "warn", "NF enviada": "warn", "Aprovada": "ok", "Recusada": "bad", "Paga": "ok", "Cancelada": "", "Cadastro em análise": "warn", "Sem diária": "", "Em ação": "warn", "Aguardando solicitação de NF": "bad", "NF solicitada": "bad", "NF em conferência": "warn", "Concluído": "ok", "Finalizado sem diária realizada": "", "Convite enviado": "", "Documento pendente": "bad", "Reprovado": "bad", "Inativo": "", "Criado": "", "Preenchendo": "warn", "Enviado": "ok", "Cancelado": "" };
+const brl = (v) => "R$ " + Number(v || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const dec = (v) => { let x = String(v ?? "").trim().replace(/[R$\s]/g, ""); if (x.includes(",")) x = x.replace(/\./g, "").replace(",", "."); return x === "" || isNaN(Number(x)) ? null : Number(x); };
 const chip = (t) => `<span class="chip ${CHIP[t] ?? ""}">${esc(t)}</span>`;
 
 /* ---------- acesso ---------- */
@@ -92,13 +94,19 @@ $("#bns").onclick = async () => {
 };
 
 /* ---------- navegação ---------- */
-const ABAS = [["painel", "Painel"], ["diarias", "Diárias"], ["promotores", "Promotores"], ["jobs", "Ações (jobs)"], ["usuarios", "Usuários e acessos"]];
+const ABAS = [["painel", "Painel"], ["diarias", "Diárias"], ["promotores", "Promotores"], ["acompanhamento", "Acompanhamento"], ["financeiro", "Financeiro"], ["jobs", "Ações (jobs)"], ["usuarios", "Usuários e acessos"]];
 function menu() {
   $("#menu").innerHTML = ABAS.filter(([k]) => k !== "usuarios" || pode("gestor"))
-    .map(([k, l]) => `<button data-a="${k}" class="${S.aba === k ? "on" : ""}">${l}</button>`).join("");
+    .map(([k, l]) => `<button data-a="${k}" class="${S.aba === k ? "on" : ""}">${l}</button>`).join("")
+    + `<button id="mport">Portal do cliente ↗</button>`;
   $("#menu").querySelectorAll("[data-a]").forEach((b) => b.onclick = () => abrir(b.dataset.a));
+  $("#mport").onclick = async () => {
+    const w = window.open("about:blank", "_blank");
+    const { data } = await sb.from("campo_jobs").select("portal_token").eq("id", S.job).maybeSingle();
+    if (data?.portal_token && w) w.location = `${BASE}portal.html?p=${data.portal_token}`; else { w?.close(); toast("Escolha uma ação primeiro.", true); }
+  };
 }
-function abrir(a) { S.aba = a; menu(); ({ painel, diarias, promotores, jobs, usuarios })[a](); }
+function abrir(a) { S.aba = a; menu(); ({ painel, diarias, promotores, acompanhamento, financeiro, jobs, usuarios })[a](); }
 async function carregarJobs() {
   const { data } = await sb.from("campo_v_jobs").select("*").order("inicio", { ascending: false });
   S.jobs = data || []; if (!S.job || !S.jobs.find((j) => j.id === S.job)) S.job = (S.jobs.find((j) => j.status === "Ativo") || S.jobs[0] || {}).id;
@@ -110,12 +118,28 @@ const jobAtual = () => S.jobs.find((j) => j.id === S.job) || {};
 /* ---------- PAINEL ---------- */
 async function painel() {
   await carregarJobs(); const j = jobAtual();
-  const { data: ds } = await sb.from("campo_v_diarias").select("praca,uf,status,vendas_total,brindes_entregues,alerta").eq("job_id", S.job);
+  const [{ data: ds }, { data: jt }, { data: ps }] = await Promise.all([
+    sb.from("campo_v_diarias").select("praca,uf,status,vendas_total,brindes_entregues,alerta,promotor_id").eq("job_id", S.job),
+    sb.from("campo_jobs").select("portal_token").eq("id", S.job).maybeSingle(),
+    sb.from("campo_promotores").select("id,nome,status"),
+  ]);
+  const { data: proc } = await sb.from("campo_v_processo").select("etapa,diarias").eq("job_id", S.job);
+  const et = {}; (proc || []).forEach((x) => { et[x.etapa] = (et[x.etapa] || 0) + 1; });
+  const partic = (proc || []).filter((x) => x.diarias > 0), concl = partic.filter((x) => x.etapa === "Concluído" || x.etapa === "Finalizado sem diária realizada").length;
   const al = {}; (ds || []).forEach((d) => { if (d.alerta) al[d.alerta] = (al[d.alerta] || 0) + 1; });
+  const ORD = ["Agendada", "Em andamento", "Realizada", "Bar fechado", "Sem produto", "Remarcada", "Cancelada"];
+  const st = {}; (ds || []).forEach((d) => { st[d.status] = (st[d.status] || 0) + 1; });
+  const pst = {}; (ps || []).forEach((p) => { pst[p.status] = (pst[p.status] || 0) + 1; });
+  const noJob = new Set((ds || []).map((d) => d.promotor_id).filter(Boolean));
+  const portal = jt?.portal_token ? `${BASE}portal.html?p=${jt.portal_token}` : "";
   const pr = {}; (ds || []).filter((d) => d.status === "Realizada").forEach((d) => { const k = d.uf || "—"; (pr[k] ||= { v: 0, b: 0 }); pr[k].v += d.vendas_total; pr[k].b += d.brindes_entregues; });
   const prs = Object.entries(pr).sort((a, b) => b[1].v - a[1].v), mx = Math.max(1, ...prs.map(([, x]) => x.v));
   $("#main").innerHTML = `
     <div class="row" style="justify-content:space-between;align-items:flex-end"><div><div class="eyebrow">Backoffice</div><h1>Painel da ação</h1></div>${seletorJob()}</div>
+    ${portal ? `<div class="card"><div class="hd"><h2>Portal do cliente</h2><small>o cliente acompanha a ação por este link, sem login</small></div><div class="bd row">
+      <a class="btn red" href="${esc(portal)}" target="_blank" rel="noopener">Abrir portal do cliente ↗</a>
+      <button class="btn sec" id="cport">Copiar link para o cliente</button>
+      <span class="muted">Mostra resultados, praças, mix, ocorrências e fotos. Não mostra dados pessoais dos promotores.</span></div></div>` : ""}
     <section class="kpis">
       <div class="kpi"><span>Diárias realizadas</span><b>${n(j.diarias_realizadas)} / ${n(j.diarias_previstas)}</b><small>${j.diarias_previstas ? Math.round(j.diarias_realizadas / j.diarias_previstas * 100) : 0}% do cronograma</small></div>
       <div class="kpi"><span>PDVs visitados</span><b>${n(j.pdvs_visitados)}</b><small>${prs.length} praças</small></div>
@@ -123,7 +147,16 @@ async function painel() {
       <div class="kpi"><span>Brindes entregues</span><b>${n(j.brindes_entregues)}</b><small>${n(j.brindes_enviados)} enviados${j.meta_brindes ? ` · meta ${n(j.meta_brindes)}` : ""}</small></div>
       <div class="kpi"><span>Pendências</span><b style="color:var(--red)">${n(j.alertas)}</b><small>para revisar</small></div>
     </section>
+    <div class="card"><div class="hd"><h2>Fechamento da ação</h2><small>${concl} de ${partic.length} promotor(es) concluídos · só conclui com a nota fiscal recebida</small></div><div class="bd row">
+      ${["Em ação", "Aguardando solicitação de NF", "NF solicitada", "NF em conferência", "Concluído"].map((e) => `<button class="btn ${et[e] && e !== "Concluído" && e !== "Em ação" ? "red" : "sec"}" data-etp="${esc(e)}">${esc(e)}: ${et[e] || 0}</button>`).join("")}
+    </div></div>
     <div class="grid2">
+      <div class="card"><div class="hd"><h2>Situação das diárias</h2><small>clique para ver</small></div><div class="bd">
+        ${ORD.filter((s) => st[s]).map((s) => `<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid #F1E8D0">${chip(s)}<button class="btn min" data-st="${esc(s)}">${st[s]} →</button></div>`).join("") || '<p class="muted">Nenhuma diária cadastrada.</p>'}
+      </div></div>
+      <div class="card"><div class="hd"><h2>Situação dos promotores</h2><small>${noJob.size} escalado(s) nesta ação</small></div><div class="bd">
+        ${["Aprovado", "Em análise", "Documento pendente", "Reprovado", "Inativo"].filter((s) => pst[s]).map((s) => `<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid #F1E8D0">${chip(s)}<button class="btn min" data-pr="1">${pst[s]} →</button></div>`).join("") || '<p class="muted">Nenhum promotor cadastrado. Envie convites em Promotores.</p>'}
+      </div></div>
       <div class="card"><div class="hd"><h2>O que o sistema detectou</h2></div><div class="bd">
         ${Object.entries(al).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid #F1E8D0"><span>${esc(k)}</span><button class="btn min" data-al="${esc(k)}">${v} →</button></div>`).join("") || '<p class="muted">Nenhuma pendência.</p>'}
       </div></div>
@@ -133,6 +166,10 @@ async function painel() {
     </div>`;
   ligaJob(painel);
   $("#main").querySelectorAll("[data-al]").forEach((b) => b.onclick = () => { S.filtro = "al:" + b.dataset.al; abrir("diarias"); });
+  $("#main").querySelectorAll("[data-st]").forEach((b) => b.onclick = () => { S.filtro = "st:" + b.dataset.st; abrir("diarias"); });
+  $("#main").querySelectorAll("[data-pr]").forEach((b) => b.onclick = () => abrir("promotores"));
+  if ($("#cport")) $("#cport").onclick = () => copiar(portal);
+  $("#main").querySelectorAll("[data-etp]").forEach((b) => b.onclick = () => { S.etapa = b.dataset.etp; abrir("acompanhamento"); });
 }
 
 /* ---------- DIÁRIAS ---------- */
@@ -141,7 +178,7 @@ async function diarias() {
   const { data } = await sb.from("campo_v_diarias").select("*").eq("job_id", S.job).order("codigo");
   const ds = data || [];
   const FS = { "Todas": () => true, "Realizadas": (d) => d.status === "Realizada", "Pendências": (d) => !!d.alerta, "Sem promotor": (d) => !d.promotor_id && d.status === "Agendada", "Ocorrências": (d) => ["Bar fechado", "Sem produto", "Remarcada"].includes(d.status) };
-  const fil = S.filtro.startsWith("al:") ? (d) => d.alerta === S.filtro.slice(3) : FS[S.filtro] || FS.Todas;
+  const fil = S.filtro.startsWith("al:") ? (d) => d.alerta === S.filtro.slice(3) : S.filtro.startsWith("st:") ? (d) => d.status === S.filtro.slice(3) : FS[S.filtro] || FS.Todas;
   const b = S.busca.toLowerCase();
   const lst = ds.filter(fil).filter((d) => !S.praca || d.praca === S.praca).filter((d) => !b || (d.codigo + " " + (d.pdv || "") + " " + (d.promotor || "")).toLowerCase().includes(b));
   const pracas = [...new Set(ds.map((d) => d.praca).filter(Boolean))].sort();
@@ -151,7 +188,7 @@ async function diarias() {
     <section class="kpis">${Object.keys(FS).map((k) => `<button class="kpi kcard ${S.filtro === k ? "on" : ""}" data-f="${k}"><span>${k}</span><b>${ds.filter(FS[k]).length}</b></button>`).join("")}</section>
     <div class="filt"><input id="bus" placeholder="Buscar código, PDV ou promotor" value="${esc(S.busca)}" style="flex-basis:280px">
       <select id="fpr"><option value="">Todas as praças</option>${pracas.map((p) => `<option ${S.praca === p ? "selected" : ""}>${esc(p)}</option>`).join("")}</select>
-      ${S.filtro.startsWith("al:") ? `<span class="chip red">${esc(S.filtro.slice(3))} <button class="btn min" id="lim" style="color:#fff;min-height:0">×</button></span>` : ""}</div>
+      ${/^(al|st):/.test(S.filtro) ? `<span class="chip red">${esc(S.filtro.slice(3))} <button class="btn min" id="lim" style="color:#fff;min-height:0">×</button></span>` : ""}</div>
     <div class="card"><div class="hd"><h2>${lst.length} diária(s)</h2><small>clique para abrir</small></div><div class="scroll">
       <table class="stack"><thead><tr><th>Ação</th><th>PDV</th><th>Praça</th><th>Data</th><th>Promotor</th><th>Situação</th><th class="n">Vendas</th><th class="n">Brindes</th><th>Detectado</th></tr></thead><tbody>
       ${lst.map((d) => `<tr class="click" data-id="${d.id}"><td><b>${esc(d.codigo)}</b></td><td>${esc(d.pdv || "—")}</td><td>${esc(d.uf || "")}</td><td>${C.data(d.data)}</td><td>${esc(d.promotor || "—")}</td><td>${chip(d.status)}</td><td class="n">${n(d.vendas_total)}</td><td class="n">${n(d.brindes_entregues)}</td><td>${d.alerta ? `<span class="chip bad">${esc(d.alerta)}</span>` : ""}</td></tr>`).join("")}
@@ -179,6 +216,15 @@ async function editarDiaria(id) {
     sb.from("campo_ocorrencias").select("*").eq("diaria_id", id).order("em"),
     sb.from("campo_fotos").select("*").eq("diaria_id", id).order("em"),
   ]) : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }];
+  let linkAcao = "", zapAcao = "";
+  if (id && d.promotor_id) {
+    const { data: pm } = await sb.from("campo_promotores").select("nome,whatsapp,status,acesso_token").eq("id", d.promotor_id).maybeSingle();
+    if (pm && pm.status === "Aprovado") {
+      linkAcao = `${BASE}promotor.html?t=${pm.acesso_token}&d=${encodeURIComponent(d.codigo)}`;
+      const quando = [C.data(d.data), (d.hora_inicio || "").slice(0, 5)].filter((x) => x && x !== "—").join(" às ");
+      zapAcao = zap(pm.whatsapp, `Olá, ${pm.nome.split(" ")[0]}! Sua ação ${d.codigo}: ${d.pdv || ""}${d.endereco ? " (" + d.endereco + ")" : ""}${quando ? ", " + quando : ""}. Mecânica: ${d.regra_qtd} un = 1 brinde. Saldo: ${d.saldo_inicial}. Ao chegar no bar, abra este link para fazer o check-in e iniciar: ${linkAcao}`);
+    }
+  }
   const fotos = [];
   for (const f of fs || []) {
     if (/^https?:/.test(f.arquivo)) fotos.push({ ...f, url: f.arquivo });
@@ -199,10 +245,16 @@ async function editarDiaria(id) {
       <label class="f">Promotor<select id="dpr" ${dis}><option value="">— sem promotor —</option>${(proms || []).map((p) => `<option value="${p.id}" ${p.id === d.promotor_id ? "selected" : ""}>${esc(p.nome)}</option>`).join("")}</select></label>
       <label class="f">Saldo inicial de brindes<input id="dsl" inputmode="numeric" value="${d.saldo_inicial || 0}" ${dis}></label>
       <label class="f">Mecânica (un por brinde)<input id="drg" inputmode="numeric" value="${d.regra_qtd || ""}" ${dis}></label>
+      <label class="f">Valor desta diária (R$)<input id="dvl" inputmode="decimal" value="${d.valor != null ? String(d.valor).replace(".", ",") : ""}" placeholder="vazio = valor da ação" ${dis}></label>
     </div>
     <label class="f">Observações<textarea id="dob" ${dis}>${esc(d.obs || "")}</textarea></label>
     ${ed ? '<button class="btn red" id="dsave">Salvar diária</button>' : ""}
     ${id ? `
+    <div class="card"><div class="hd"><h2>Link da ação para o promotor</h2><small>check-in e início</small></div><div class="bd">
+      ${linkAcao ? `<div class="row"><a class="btn red" href="${esc(zapAcao)}" target="_blank" rel="noopener">Enviar por WhatsApp</a><button class="btn sec" id="cla">Copiar link</button><a class="btn min" href="${esc(linkAcao)}" target="_blank" rel="noopener">Abrir ↗</a></div>
+        <p class="muted" style="margin:8px 0 0">O promotor abre o link no bar e cai direto no check-in desta diária.</p>`
+      : `<p class="muted" style="margin:0">${d.promotor_id ? "O promotor desta diária ainda não foi aprovado." : "Escolha o promotor acima e salve a diária para gerar o link."}</p>`}
+    </div></div>
     <div class="card"><div class="hd"><h2>Vendas (unidades)</h2><small>total ${n(d.vendas_total)}</small></div><div class="bd grid2">
       ${(sks || []).map((s) => `<label class="f">${esc(s.nome)}<input data-sku="${s.id}" inputmode="numeric" value="${((vs || []).find((v) => v.sku_id === s.id) || {}).qtd || 0}" ${dis}></label>`).join("")}
       ${ed ? '<button class="btn" id="vsave">Salvar vendas</button>' : ""}</div></div>
@@ -219,7 +271,7 @@ async function editarDiaria(id) {
   const reabre = async () => { await editarDiaria(id); diariasSilent(); };
   if ($("#dsave")) $("#dsave").onclick = async () => {
     const row = { status: $("#dst").value, pdv_id: $("#dpdv").value || null, data: $("#ddt").value || null, hora_inicio: $("#dhr").value || null,
-      promotor_id: $("#dpr").value || null, saldo_inicial: Number($("#dsl").value) || 0, regra_qtd: Number($("#drg").value) || null, obs: $("#dob").value };
+      promotor_id: $("#dpr").value || null, saldo_inicial: Number($("#dsl").value) || 0, regra_qtd: Number($("#drg").value) || null, valor: dec($("#dvl").value), obs: $("#dob").value };
     if (id) { if (ok(await sb.from("campo_diarias").update(row).eq("id", id), "Diária salva")) reabre(); }
     else {
       const codigo = $("#dc").value.trim().toUpperCase(); if (!codigo) return toast("Informe o código.", true);
@@ -227,6 +279,7 @@ async function editarDiaria(id) {
       if (ok(r, "Diária criada")) { id = r.data.id; reabre(); }
     }
   };
+  if ($("#cla")) $("#cla").onclick = () => copiar(linkAcao);
   if ($("#vsave")) $("#vsave").onclick = async () => {
     const linhas = [...document.querySelectorAll("[data-sku]")].map((i) => ({ diaria_id: id, sku_id: i.dataset.sku, qtd: Math.max(0, Number(i.value) || 0) }));
     if (ok(await sb.from("campo_vendas").upsert(linhas), "Vendas salvas")) reabre();
@@ -291,40 +344,199 @@ async function promotores() {
 
 async function abrirPromotor(p) {
   const ed = pode("gestor", "operador");
-  const [{ data: docs }, { data: pag }, { data: ds }] = await Promise.all([
-    sb.from("campo_documentos").select("*").eq("promotor_id", p.id),
-    pode("gestor") ? sb.from("campo_promotor_pagamento").select("pix").eq("promotor_id", p.id).maybeSingle() : { data: null },
+  const [{ data: ds }, { data: nfs }] = await Promise.all([
     sb.from("campo_v_diarias").select("codigo,pdv,data,status").eq("promotor_id", p.id).order("data"),
+    sb.from("campo_v_nf").select("job_nome,valor,status,emitir_ate").eq("promotor_id", p.id).order("criado_em", { ascending: false }),
   ]);
-  const urls = [];
-  for (const d of docs || []) { const { data: u } = await sb.storage.from("campo").createSignedUrl(d.arquivo, 3600); urls.push({ ...d, url: u?.signedUrl }); }
+  const anos = p.nascimento ? Math.floor((Date.now() - new Date(p.nascimento + "T12:00:00")) / (365.25 * 864e5)) : null;
+  const cnpjF = p.cnpj_num ? p.cnpj_num.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5") : "não informado";
   const link = `${BASE}promotor.html?t=${p.acesso_token}`;
   $("#dlgc").innerHTML = `
     <div class="row" style="justify-content:space-between"><h1>${esc(p.nome)}</h1><button class="btn sec" id="fx">Fechar</button></div>
     <div>${chip(p.status)}</div>
     <div class="box card"><div class="bd" style="display:grid;gap:4px">
       <span>WhatsApp: ${esc(p.whatsapp || "—")} · E-mail: ${esc(p.email || "—")}</span>
-      <span>CPF: ***.***.${esc((p.cpf_num || "").slice(6, 9))}-${esc((p.cpf_num || "").slice(9))} · Nasc.: ${C.data(p.nascimento)} · Camiseta: ${esc(p.camiseta || "—")}</span>
+      <span>Nascimento: ${C.data(p.nascimento)}${anos != null ? ` (${anos} anos)` : ""} · Camiseta: ${esc(p.camiseta || "—")}</span>
+      <span>CNPJ / MEI: ${esc(cnpjF)}</span>
       <span>Cidade: ${esc(p.cidade || "—")} · Praça: ${esc(p.campo_pracas?.nome || "—")}</span>
-      ${pode("gestor") ? `<span>PIX: ${esc(pag?.pix || "—")}</span>` : ""}
       <span class="muted">Termos aceitos em ${p.aceites?.lgpd ? new Date(p.aceites.lgpd).toLocaleString("pt-BR") : "—"}</span></div></div>
-    <div class="card"><div class="hd"><h2>Documentos</h2></div><div class="bd row">${urls.map((d) => `<a class="btn sec" href="${esc(d.url || "#")}" target="_blank" rel="noopener">${esc(d.tipo)} ↗</a>`).join("") || '<span class="muted">Sem documentos.</span>'}</div></div>
-    ${ed ? `<div class="row">${["Aprovado", "Documento pendente", "Reprovado", "Inativo"].map((s) => `<button class="btn ${s === "Aprovado" ? "red" : "sec"}" data-st="${s}">${s === "Aprovado" ? "Aprovar" : s}</button>`).join("")}</div>` : ""}
+    ${ed ? `<div class="row">${["Aprovado", "Reprovado", "Inativo"].map((s) => `<button class="btn ${s === "Aprovado" ? "red" : "sec"}" data-st="${s}">${s === "Aprovado" ? "Aprovar" : s}</button>`).join("")}</div>` : ""}
     ${p.status === "Aprovado" ? `<div class="card"><div class="hd"><h2>Link pessoal do app</h2></div><div class="bd row">
       <a class="btn" target="_blank" rel="noopener" href="${zap(p.whatsapp, `Olá, ${p.nome.split(" ")[0]}! Seu cadastro na SEA foi aprovado. Este é o seu link para ver suas ações, fazer check-in e lançar as vendas: ${link}`)}">Enviar por WhatsApp</a>
       <button class="btn sec" id="cpl">Copiar link</button>${pode("gestor") ? '<button class="btn min" id="novo">Gerar novo link</button>' : ""}</div></div>` : ""}
+    <div class="card"><div class="hd"><h2>Notas fiscais</h2><small>${(nfs || []).length}</small></div><div class="bd">${(nfs || []).map((n) => `<div>${esc(n.job_nome)} · ${brl(n.valor)} ${chip(n.status)}</div>`).join("") || '<span class="muted">Nenhuma solicitação.</span>'}</div></div>
     <div class="card"><div class="hd"><h2>Diárias</h2><small>${(ds || []).length}</small></div><div class="bd">${(ds || []).map((d) => `<div>${esc(d.codigo)} · ${esc(d.pdv || "")} · ${C.data(d.data)} ${chip(d.status)}</div>`).join("") || '<span class="muted">Ainda não escalado. Escale pela tela de Diárias.</span>'}</div></div>`;
   $("#dlg").classList.remove("hidden"); $("#fx").onclick = fechar;
   $("#dlgc").querySelectorAll("[data-st]").forEach((b) => b.onclick = async () => {
     const st = b.dataset.st;
     const row = st === "Aprovado" ? { status: st, aprovado_por: S.eu.id, aprovado_em: new Date().toISOString() } : { status: st };
-    if (st === "Aprovado") await sb.from("campo_documentos").update({ situacao: "OK" }).eq("promotor_id", p.id);
     if (ok(await sb.from("campo_promotores").update(row).eq("id", p.id), `Promotor: ${st}`)) { fechar(); promotores(); }
   });
   if ($("#cpl")) $("#cpl").onclick = () => copiar(link);
   if ($("#novo")) $("#novo").onclick = async () => {
     const t = [...crypto.getRandomValues(new Uint8Array(16))].map((x) => x.toString(16).padStart(2, "0")).join("");
     if (ok(await sb.from("campo_promotores").update({ acesso_token: t }).eq("id", p.id), "Novo link gerado: o anterior parou de funcionar")) { p.acesso_token = t; abrirPromotor(p); }
+  };
+}
+
+/* ---------- ACOMPANHAMENTO (processo de cada promotor) ---------- */
+const ETAPAS = ["Convite enviado", "Cadastro em análise", "Sem diária", "Em ação", "Aguardando solicitação de NF", "NF solicitada", "NF em conferência", "Concluído", "Finalizado sem diária realizada"];
+async function acompanhamento() {
+  await carregarJobs();
+  const ed = pode("gestor", "financeiro");
+  const [{ data: ps }, { data: cv }, { data: cfg }] = await Promise.all([
+    sb.from("campo_v_processo").select("*").eq("job_id", S.job).order("promotor"),
+    sb.from("campo_convites").select("id,nome,whatsapp,token,status,criado_em").eq("job_id", S.job).in("status", ["Criado", "Preenchendo"]),
+    sb.from("campo_config").select("valor").eq("chave", "nf").maybeSingle(),
+  ]);
+  const t = cfg?.valor || {};
+  const linhas = [...(cv || []).map((c) => ({ convite: true, promotor: c.nome, whatsapp: c.whatsapp, token: c.token, etapa: "Convite enviado", diarias: 0, diarias_realizadas: 0 })), ...(ps || [])];
+  const cont = {}; linhas.forEach((l) => { cont[l.etapa] = (cont[l.etapa] || 0) + 1; });
+  const fil = S.etapa && cont[S.etapa] ? S.etapa : "";
+  const lst = linhas.filter((l) => !fil || l.etapa === fil);
+  const part = (ps || []).filter((l) => l.diarias > 0);
+  const fechados = part.filter((l) => l.etapa === "Concluído" || l.etapa === "Finalizado sem diária realizada").length;
+  const PEND = ["Aguardando solicitação de NF", "NF solicitada", "NF em conferência"];
+  const pendNf = (ps || []).filter((l) => PEND.includes(l.etapa)).length;
+  const cobrar = (l) => `Olá, ${l.promotor.split(" ")[0]}! Aqui é a equipe da SEA. Sua nota fiscal referente à ação ${jobAtual().nome} ainda está pendente${l.emitir_ate ? ` (emitir até ${C.data(l.emitir_ate)})` : ""}${t.razao_social ? `, em nome de ${t.razao_social}` : ""}. Envie o PDF por este link: ${BASE}promotor.html?t=${l.acesso_token}`;
+  $("#main").innerHTML = `
+    <div class="row" style="justify-content:space-between;align-items:flex-end"><div><div class="eyebrow">Processo</div><h1>Acompanhamento dos promotores</h1></div>${seletorJob()}</div>
+    <div class="card" style="border-color:${part.length && fechados === part.length ? "var(--ok)" : "var(--red)"}"><div class="bd row" style="justify-content:space-between">
+      <div><b style="font:900 18px Montserrat,sans-serif;text-transform:uppercase">${part.length && fechados === part.length ? "Ação concluída" : "Ação em aberto"}</b>
+      <div class="muted">${fechados} de ${part.length} promotor(es) concluídos · a participação só conclui com a nota fiscal recebida e aprovada</div></div>
+      ${pendNf ? `<span class="chip bad">${pendNf} com nota fiscal pendente</span>` : '<span class="chip ok">Nenhuma nota pendente</span>'}</div></div>
+    <section class="kpis">${ETAPAS.filter((e) => cont[e]).map((e) => `<button class="kpi kcard ${fil === e ? "on" : ""}" data-et="${esc(e)}"><span>${esc(e)}</span><b>${cont[e]}</b></button>`).join("") || '<p class="muted">Nenhum promotor nesta ação ainda.</p>'}</section>
+    ${fil ? `<div><span class="chip red">${esc(fil)} <button class="btn min" id="lim" style="color:#fff;min-height:0">×</button></span></div>` : ""}
+    <div class="card"><div class="hd"><h2>${lst.length} pessoa(s)</h2><small>etapa atual de cada promotor nesta ação</small></div><div class="scroll">
+      <table class="stack"><thead><tr><th>Promotor</th><th>Etapa</th><th class="n">Diárias</th><th class="n">A solicitar</th><th>Nota fiscal</th><th>O que fazer</th></tr></thead><tbody>
+      ${lst.map((l) => {
+        let acao = "";
+        if (l.convite) acao = `<a class="btn sec" style="min-height:36px" target="_blank" rel="noopener" href="${esc(zap(l.whatsapp, `Olá, ${l.promotor.split(" ")[0]}! Lembrete da SEA: finalize seu cadastro por este link: ${BASE}promotor.html?c=${l.token}`))}">Lembrar cadastro</a>`;
+        else if (l.etapa === "Cadastro em análise") acao = `<button class="btn sec" style="min-height:36px" data-ab="${l.promotor_id}">Analisar cadastro</button>`;
+        else if (l.etapa === "Sem diária") acao = '<span class="muted">Escalar em Diárias</span>';
+        else if (l.etapa === "Em ação") acao = `<span class="muted">${l.diarias_abertas} diária(s) em aberto</span>`;
+        else if (l.etapa === "Aguardando solicitação de NF") acao = ed ? `<button class="btn red" style="min-height:36px" data-sol="${l.promotor_id}">Solicitar nota</button>` : '<span class="muted">Financeiro solicita a nota</span>';
+        else if (l.etapa === "NF solicitada") acao = `<a class="btn" style="min-height:36px" target="_blank" rel="noopener" href="${esc(zap(l.whatsapp, cobrar(l)))}">Cobrar nota no WhatsApp</a>`;
+        else if (l.etapa === "NF em conferência") acao = `<button class="btn sec" style="min-height:36px" data-fin="1">Conferir no Financeiro</button>`;
+        return `<tr><td><b>${esc(l.promotor)}</b><br><span class="muted">${esc(l.whatsapp || "")}${l.email ? " · " + esc(l.email) : ""}</span></td>
+          <td>${chip(l.etapa)}${l.alerta ? `<br><span class="chip bad">${esc(l.alerta)}</span>` : ""}</td>
+          <td class="n">${l.diarias_realizadas || 0} / ${l.diarias || 0}</td>
+          <td class="n">${l.diarias_sem_nf ? `${l.diarias_sem_nf} · ${brl(l.valor_sem_nf)}` : "—"}</td>
+          <td>${l.nf_status ? `${chip(l.nf_status)}${l.nf_valor_solicitado ? " " + brl(l.nf_valor_solicitado) : ""}${l.pago_em ? `<br><span class="muted">pago ${C.data(l.pago_em)}</span>` : ""}` : '<span class="muted">—</span>'}</td>
+          <td>${acao}</td></tr>`; }).join("") || '<tr><td colspan="6" class="muted">Ninguém nesta etapa.</td></tr>'}
+      </tbody></table></div></div>`;
+  ligaJob(acompanhamento);
+  $("#main").querySelectorAll("[data-et]").forEach((b) => b.onclick = () => { S.etapa = S.etapa === b.dataset.et ? "" : b.dataset.et; acompanhamento(); });
+  if ($("#lim")) $("#lim").onclick = () => { S.etapa = ""; acompanhamento(); };
+  $("#main").querySelectorAll("[data-fin]").forEach((b) => b.onclick = () => abrir("financeiro"));
+  $("#main").querySelectorAll("[data-ab]").forEach((b) => b.onclick = async () => {
+    const { data: p } = await sb.from("campo_promotores").select("*, campo_pracas(nome)").eq("id", b.dataset.ab).single();
+    if (p) abrirPromotor(p);
+  });
+  $("#main").querySelectorAll("[data-sol]").forEach((b) => b.onclick = () => {
+    const [de, ate] = janelaPadrao(), l = (ps || []).find((x) => x.promotor_id === b.dataset.sol);
+    $("#dlgc").innerHTML = `<div class="row" style="justify-content:space-between"><h1>Solicitar nota</h1><button class="btn sec" id="fx">Fechar</button></div>
+      <div class="card"><div class="bd"><b>${esc(l.promotor)}</b><br>${l.diarias_sem_nf} diária(s) realizada(s) · ${brl(l.valor_sem_nf)}</div></div>
+      ${Number(l.valor_sem_nf) ? "" : '<p class="chip bad" style="justify-self:start">Valor zerado: defina o valor da diária em Ações (jobs) antes.</p>'}
+      <div class="grid2"><label class="f">Emitir a partir de<input id="sde" type="date" value="${de}"></label><label class="f">Emitir até<input id="sate" type="date" value="${ate}"></label></div>
+      <button class="btn red" id="sok">Gerar solicitação</button>
+      <p class="muted" style="margin:0">Depois, use "Cobrar nota no WhatsApp" para enviar a mensagem com o link.</p>`;
+    $("#dlg").classList.remove("hidden"); $("#fx").onclick = fechar;
+    $("#sok").onclick = async () => {
+      const { error } = await sb.rpc("campo_gerar_nf", { p_job: S.job, p_de: $("#sde").value, p_ate: $("#sate").value, p_promotor: l.promotor_id });
+      if (error) return toast(error.message, true);
+      fechar(); toast("Solicitação gerada. Agora envie a mensagem ao promotor."); acompanhamento();
+    };
+  });
+}
+
+/* ---------- FINANCEIRO ---------- */
+function janelaPadrao() {
+  const h = new Date(), dia = h.getDate(), lim = 20;
+  const f = (d) => d.toLocaleDateString("sv-SE");
+  if (dia <= lim) return [f(h), f(new Date(h.getFullYear(), h.getMonth(), lim))];
+  return [f(new Date(h.getFullYear(), h.getMonth() + 1, 1)), f(new Date(h.getFullYear(), h.getMonth() + 1, lim))];
+}
+async function financeiro() {
+  await carregarJobs();
+  const ed = pode("gestor", "financeiro");
+  const [{ data: nfs }, { data: cfg }, { data: pend }] = await Promise.all([
+    sb.from("campo_v_nf").select("*").eq("job_id", S.job).order("criado_em", { ascending: false }),
+    sb.from("campo_config").select("valor").eq("chave", "nf").maybeSingle(),
+    sb.from("campo_diarias").select("promotor_id,valor").eq("job_id", S.job).eq("status", "Realizada").is("nf_id", null).not("promotor_id", "is", null),
+  ]);
+  const t = cfg?.valor || {}, j = jobAtual();
+  const L = nfs || [];
+  const soma = (f) => L.filter(f).reduce((a, n) => a + Number(n.valor || 0), 0);
+  const [de, ate] = janelaPadrao();
+  const pendProm = new Set((pend || []).map((d) => d.promotor_id)).size;
+  const msg = (n) => `Olá, ${n.promotor.split(" ")[0]}! Aqui é o financeiro da SEA. Referente à ação ${n.job_nome}: ${n.diarias} diária(s), valor ${brl(n.valor)}. Emita a nota fiscal entre ${C.data(n.emitir_de)} e ${C.data(n.emitir_ate)}${t.razao_social ? ` para ${t.razao_social}${t.cnpj ? " (CNPJ " + t.cnpj + ")" : ""}` : ""} e envie o PDF por este link: ${BASE}promotor.html?t=${n.acesso_token}`;
+  $("#main").innerHTML = `
+    <div class="row" style="justify-content:space-between;align-items:flex-end"><div><div class="eyebrow">Financeiro</div><h1>Notas fiscais dos promotores</h1></div>${seletorJob()}</div>
+    <section class="kpis">
+      <div class="kpi"><span>Aguardando nota</span><b>${L.filter((n) => n.status === "Solicitada" || n.status === "Recusada").length}</b><small>${brl(soma((n) => n.status === "Solicitada" || n.status === "Recusada"))}</small></div>
+      <div class="kpi"><span>Para conferir</span><b>${L.filter((n) => n.status === "NF enviada").length}</b><small>${brl(soma((n) => n.status === "NF enviada"))}</small></div>
+      <div class="kpi"><span>Aprovadas a pagar</span><b>${L.filter((n) => n.status === "Aprovada").length}</b><small>${brl(soma((n) => n.status === "Aprovada"))}</small></div>
+      <div class="kpi"><span>Pagas</span><b>${L.filter((n) => n.status === "Paga").length}</b><small>${brl(soma((n) => n.status === "Paga"))}</small></div>
+    </section>
+    ${ed ? `<div class="card"><div class="hd"><h2>Solicitar notas do término da ação</h2><small>${pendProm} promotor(es) com diárias realizadas sem nota</small></div><div class="bd" style="display:grid;gap:10px">
+      <p class="muted" style="margin:0">Gera uma solicitação por promotor, somando as diárias <b>realizadas</b> que ainda não têm nota${j.valor_diaria ? ` (valor da diária nesta ação: ${brl(j.valor_diaria)})` : ' — <b style="color:var(--red)">defina o valor da diária em Ações (jobs)</b>'}. Depois envie a mensagem pelo WhatsApp ou e-mail.</p>
+      <div class="grid2"><label class="f">Emitir a partir de<input id="gde" type="date" value="${de}"></label><label class="f">Emitir até<input id="gate" type="date" value="${ate}"></label>
+      <button class="btn red" id="gerar" ${pendProm ? "" : "disabled"}>Gerar solicitações</button></div>
+      <p class="muted" style="margin:0">Previsão de pagamento pela data de emissão: dias 1 a 7 → dia 21 · dias 8 a 14 → dia 28 · dias 15 a 20 → dia 14 do mês seguinte.</p></div></div>` : ""}
+    <div class="card"><div class="hd"><h2>Solicitações</h2><small>${L.length}</small></div><div class="scroll">
+      <table class="stack"><thead><tr><th>Promotor</th><th class="n">Diárias</th><th class="n">Valor</th><th>Período de emissão</th><th>Situação</th><th>Nota</th><th>Pagamento</th><th></th></tr></thead><tbody>
+      ${L.map((n) => `<tr><td><b>${esc(n.promotor)}</b><br><span class="muted">${esc(n.whatsapp || "")}${n.email ? " · " + esc(n.email) : ""}</span></td>
+        <td class="n">${n.diarias}</td><td class="n">${brl(n.valor)}</td><td>${C.data(n.emitir_de)} a ${C.data(n.emitir_ate)}</td>
+        <td>${chip(n.status)}${n.alerta ? `<br><span class="chip bad">${esc(n.alerta)}</span>` : ""}</td>
+        <td>${n.nf_numero ? `nº ${esc(n.nf_numero)} · ${C.data(n.nf_emissao)}<br>${brl(n.nf_valor)} <button class="btn min" data-ver="${n.id}">ver ↗</button>` : '<span class="muted">—</span>'}</td>
+        <td>${n.pago_em ? "Pago " + C.data(n.pago_em) : n.previsao_pagamento ? "Previsto " + C.data(n.previsao_pagamento) : '<span class="muted">—</span>'}</td>
+        <td><div class="row" style="gap:4px">
+          ${["Solicitada", "Recusada"].includes(n.status) ? `<a class="btn" style="min-height:36px" target="_blank" rel="noopener" href="${esc(zap(n.whatsapp, msg(n)))}">WhatsApp</a>${n.email ? `<a class="btn sec" style="min-height:36px" href="mailto:${esc(n.email)}?subject=${encodeURIComponent("Nota fiscal · " + n.job_nome)}&body=${encodeURIComponent(msg(n))}">E-mail</a>` : ""}` : ""}
+          ${ed && n.status === "NF enviada" ? `<button class="btn red" style="min-height:36px" data-ap="${n.id}">Aprovar</button><button class="btn sec" style="min-height:36px" data-rc="${n.id}">Recusar</button>` : ""}
+          ${ed && n.status === "Aprovada" ? `<button class="btn gold" style="min-height:36px" data-pg="${n.id}">Marcar paga</button>` : ""}
+          ${ed && ["Solicitada", "Recusada"].includes(n.status) ? `<button class="btn min" data-cn="${n.id}">Cancelar</button>` : ""}
+        </div></td></tr>`).join("") || '<tr><td colspan="8" class="muted">Nenhuma solicitação nesta ação.</td></tr>'}
+      </tbody></table></div></div>
+    <div class="card"><div class="hd"><h2>Dados da SEA para emissão das notas</h2><small>aparecem para o promotor no app</small></div><div class="bd grid2">
+      <label class="f">Razão social<input id="tr" value="${esc(t.razao_social || "")}" ${ed ? "" : "disabled"}></label>
+      <label class="f">CNPJ<input id="tc" value="${esc(t.cnpj || "")}" ${ed ? "" : "disabled"}></label>
+      <label class="f">Endereço<input id="te" value="${esc(t.endereco || "")}" ${ed ? "" : "disabled"}></label>
+      <label class="f">E-mail do financeiro<input id="tm" value="${esc(t.email_nf || "")}" ${ed ? "" : "disabled"}></label>
+      <label class="f">Descrição do serviço na nota<input id="td" value="${esc(t.descricao_servico || "")}" ${ed ? "" : "disabled"}></label>
+      <label class="f">Instruções ao promotor<input id="ti" value="${esc(t.instrucoes || "")}" ${ed ? "" : "disabled"}></label>
+      ${ed ? '<button class="btn" id="tsave">Salvar dados</button>' : ""}</div></div>`;
+  ligaJob(financeiro);
+  if ($("#gerar")) $("#gerar").onclick = async () => {
+    const { data, error } = await sb.rpc("campo_gerar_nf", { p_job: S.job, p_de: $("#gde").value, p_ate: $("#gate").value });
+    if (error) return toast(error.message, true);
+    toast(`${data} solicitação(ões) gerada(s). Envie as mensagens aos promotores.`); financeiro();
+  };
+  const upd = async (id, row, m) => { if (ok(await sb.from("campo_nf").update(row).eq("id", id), m)) financeiro(); };
+  $("#main").querySelectorAll("[data-ap]").forEach((b) => b.onclick = () => upd(b.dataset.ap, { status: "Aprovada", conferida_por: S.eu.id, conferida_em: new Date().toISOString() }, "Nota aprovada"));
+  $("#main").querySelectorAll("[data-pg]").forEach((b) => b.onclick = () => upd(b.dataset.pg, { status: "Paga", pago_em: new Date().toLocaleDateString("sv-SE") }, "Pagamento registrado"));
+  $("#main").querySelectorAll("[data-cn]").forEach((b) => b.onclick = async () => {
+    const id = b.dataset.cn;
+    await sb.from("campo_diarias").update({ nf_id: null }).eq("nf_id", id);
+    upd(id, { status: "Cancelada" }, "Solicitação cancelada: as diárias voltam para gerar de novo");
+  });
+  $("#main").querySelectorAll("[data-rc]").forEach((b) => b.onclick = () => {
+    const id = b.dataset.rc;
+    $("#dlgc").innerHTML = `<div class="row" style="justify-content:space-between"><h1>Recusar nota</h1><button class="btn sec" id="fx">Fechar</button></div>
+      <label class="f">Motivo (o promotor vê no app)<textarea id="mot" placeholder="Ex.: data de emissão fora do período; valor diferente; tomador errado"></textarea></label>
+      <button class="btn red" id="rok">Recusar e pedir correção</button>`;
+    $("#dlg").classList.remove("hidden"); $("#fx").onclick = fechar;
+    $("#rok").onclick = () => { const m = $("#mot").value.trim(); if (!m) return toast("Escreva o motivo.", true); fechar(); upd(id, { status: "Recusada", motivo_recusa: m, conferida_por: S.eu.id, conferida_em: new Date().toISOString() }, "Nota recusada: mande a mensagem ao promotor"); };
+  });
+  $("#main").querySelectorAll("[data-ver]").forEach((b) => b.onclick = async () => {
+    const n = L.find((x) => x.id === b.dataset.ver);
+    const w = window.open("about:blank", "_blank");
+    const { data } = await sb.storage.from("campo").createSignedUrl(n.nf_arquivo, 600);
+    if (data?.signedUrl && w) w.location = data.signedUrl; else { w?.close(); toast("Não foi possível abrir o arquivo.", true); }
+  });
+  if ($("#tsave")) $("#tsave").onclick = async () => {
+    const valor = { ...t, razao_social: $("#tr").value.trim(), cnpj: $("#tc").value.trim(), endereco: $("#te").value.trim(), email_nf: $("#tm").value.trim(), descricao_servico: $("#td").value.trim(), instrucoes: $("#ti").value.trim() };
+    ok(await sb.from("campo_config").upsert({ chave: "nf", valor, atualizado_em: new Date().toISOString() }), "Dados salvos");
   };
 }
 
@@ -361,6 +573,7 @@ async function editarJob(j) {
     <label class="f">Nome da ação<input id="jn" value="${esc(x.nome)}"></label>
     <label class="f">Mecânica (texto para promotor e cliente)<textarea id="jme">${esc(x.mecanica || "")}</textarea></label>
     <div class="grid2">
+      <label class="f">Valor da diária do promotor (R$)<input id="jvd" inputmode="decimal" value="${x.valor_diaria != null ? String(x.valor_diaria).replace(".", ",") : ""}"></label>
       <label class="f">Unidades por brinde<input id="jr" inputmode="numeric" value="${x.regra_qtd}"></label><label class="f">Brinde<input id="jb" value="${esc(x.brinde || "")}"></label>
       <label class="f">Início<input id="ji" type="date" value="${esc(x.inicio || "")}"></label><label class="f">Fim<input id="jf" type="date" value="${esc(x.fim || "")}"></label>
       <label class="f">Meta de brindes<input id="jmt" inputmode="numeric" value="${x.meta_brindes || ""}"></label>
@@ -371,7 +584,7 @@ async function editarJob(j) {
   $("#dlg").classList.remove("hidden"); $("#fx").onclick = fechar;
   $("#jsave").onclick = async () => {
     const row = { codigo: $("#jc").value.trim().toUpperCase(), status: $("#js").value, cliente: $("#jcl").value.trim(), marca: $("#jm").value.trim(), nome: $("#jn").value.trim(), mecanica: $("#jme").value,
-      regra_qtd: Number($("#jr").value) || 1, brinde: $("#jb").value, inicio: $("#ji").value || null, fim: $("#jf").value || null, meta_brindes: Number($("#jmt").value) || null, canal: $("#jca").value };
+      regra_qtd: Number($("#jr").value) || 1, brinde: $("#jb").value, inicio: $("#ji").value || null, fim: $("#jf").value || null, meta_brindes: Number($("#jmt").value) || null, canal: $("#jca").value, valor_diaria: dec($("#jvd").value) };
     if (!row.codigo || !row.cliente || !row.nome) return toast("Preencha código, cliente e nome.", true);
     const r = j ? await sb.from("campo_jobs").update(row).eq("id", j.id).select("id").single() : await sb.from("campo_jobs").insert(row).select("id").single();
     if (!ok(r)) return;
@@ -412,16 +625,16 @@ async function usuarios() {
   $("#main").innerHTML = `
     <div><div class="eyebrow">Administração</div><h1>Usuários e acessos</h1></div>
     <p class="muted" style="margin:0">Os usuários são os mesmos do Sistema de Fornecedores. Aqui você define o que cada um pode fazer no módulo Campo.
-      <b>Gestor</b>: tudo, inclusive acessos e PIX. <b>Operador</b>: diárias, convites, aprovação de promotores e lançamentos. <b>Leitura</b>: só consulta. Administradores do sistema já são gestores.</p>
+      <b>Gestor</b>: tudo, inclusive acessos. <b>Operador</b>: diárias, convites, aprovação de promotores e lançamentos. <b>Financeiro</b>: solicitações e conferência de notas fiscais, pagamentos e consulta de tudo. <b>Leitura</b>: só consulta. Administradores do sistema já são gestores; quem tem perfil "financeiro" no sistema já entra como financeiro.</p>
     ${r.erro ? `<div class="card"><div class="bd">${esc(r.erro)} A lista completa de usuários é só do administrador do sistema.</div></div>` : `
     <div class="card"><div class="scroll"><table class="stack"><thead><tr><th>Usuário</th><th>Perfil no sistema</th><th>Acesso ao Campo</th></tr></thead><tbody>
     ${(r.usuarios || []).map((u) => `<tr><td><b>${esc(u.nome || "")}</b><br><span class="muted">${esc(u.email)}</span></td><td>${esc(u.papel)}${u.ativo ? "" : " (inativo)"}</td>
-      <td>${u.papel === "admin" ? '<span class="chip ok">gestor (admin)</span>' : `<select data-u="${u.id}" style="max-width:200px"><option value="">Sem acesso</option>${["gestor", "operador", "leitura"].map((nv) => `<option ${nivel(u.id) === nv ? "selected" : ""}>${nv}</option>`).join("")}</select>`}</td></tr>`).join("")}
+      <td>${u.papel === "admin" ? '<span class="chip ok">gestor (admin)</span>' : `<select data-u="${u.id}" style="max-width:200px"><option value="">Sem acesso</option>${["gestor", "operador", "financeiro", "leitura"].map((nv) => `<option ${nivel(u.id) === nv ? "selected" : ""}>${nv}</option>`).join("")}</select>`}</td></tr>`).join("")}
     </tbody></table></div></div>
     ${admin ? `<div class="card"><div class="hd"><h2>Novo usuário do time</h2></div><div class="bd grid2">
       <label class="f">Nome<input id="un"></label><label class="f">E-mail<input id="ue" type="email"></label>
       <label class="f">Senha provisória (mín. 8)<input id="us" type="text"></label>
-      <label class="f">Acesso ao Campo<select id="unv"><option>operador</option><option>leitura</option><option>gestor</option></select></label>
+      <label class="f">Acesso ao Campo<select id="unv"><option>operador</option><option>financeiro</option><option>leitura</option><option>gestor</option></select></label>
       <button class="btn red" id="usave">Criar usuário</button>
       <p class="muted" style="margin:0">Entra no sistema com perfil "leitura" nos fornecedores e o acesso escolhido aqui no Campo. Ele troca a senha no primeiro acesso.</p></div></div>` : ""}`}`;
   $("#main").querySelectorAll("[data-u]").forEach((s) => s.onchange = async () => {
