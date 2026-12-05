@@ -2,7 +2,7 @@ import { cors, json, servico, quemChamou } from "./comum.ts";
 
 // Primeiro administrador do sistema: só ele pode criar a conta inicial, e só enquanto não houver administrador.
 const DONO = "dereck@seaconnections.com.br";
-const PAPEIS = ["admin", "materiais", "produtor", "leitura"];
+const PAPEIS = ["admin", "materiais", "pre_producao", "financeiro", "produtor", "leitura"];
 const senhaBoa = (s: string) => typeof s === "string" && s.length >= 8;
 
 Deno.serve(async (req) => {

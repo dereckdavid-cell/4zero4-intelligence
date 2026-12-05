@@ -37,6 +37,7 @@
     <nav id="nav">
       <a href="#painel" data-v="painel" title="Painel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span>Painel</span></a>
       <a href="#fornecedores" data-v="fornecedores" title="Fornecedores"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V9l6-4v4l6-4v4l6-4v16z"/><path d="M7 21v-4h4v4"/></svg><span>Fornecedores</span></a>
+      <a href="#homologacao" data-v="homologacao" data-p="admin materiais financeiro" title="Cadastro e homologação"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6a1 1 0 011 1v2H8V4a1 1 0 011-1z"/><path d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2V7a2 2 0 00-2-2h-2"/><path d="M8.5 13.5l2.5 2.5 4.5-5"/></svg><span>Cadastro e homologação</span></a>
       <a href="#produto" data-v="produto" title="Buscar produto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span>Buscar produto</span></a>
       <a href="#briefing" data-v="briefing" data-p="admin materiais produtor" title="Briefing → fornecedor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2 2.2.8-2.2.8L19 21l-.8-2.2-2.2-.8 2.2-.8z"/></svg><span>Briefing → fornecedor</span></a>
       <a href="#compras" data-v="compras" data-p="admin materiais" title="Compras e custos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Compras e custos</span></a>
@@ -114,6 +115,38 @@
           </div>
         </div>
         <div class="grid cards" id="flist"></div>
+      </section>
+
+      <section class="view" id="v-homologacao">
+        <div class="grid g2" style="margin-bottom:16px" data-p="admin materiais">
+          <div class="cardbox">
+            <h2>Convidar fornecedor</h2>
+            <p class="note">Gera um link exclusivo. O fornecedor preenche pelo celular ou computador e o cadastro cai na fila abaixo.</p>
+            <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:8px">
+              <label class="f">Empresa<input type="text" id="hEmp" placeholder="Nome da empresa"></label>
+              <label class="f">WhatsApp ou e-mail do contato<input type="text" id="hCont" placeholder="(11) 9xxxx-xxxx ou email@empresa.com"></label>
+            </div>
+            <div style="margin-top:10px"><span class="note">Tipo de fornecedor</span><div class="pills" id="hTipos" style="margin-top:6px"></div></div>
+            <div class="row" style="margin-top:12px"><button class="btn" id="hGerar">Gerar link</button></div>
+            <div id="hLink" class="panel" style="margin-top:12px;border:1px dashed var(--co2)" hidden>
+              <div class="note">Link de <b id="hLinkEmp"></b> · válido por 15 dias</div>
+              <div id="hLinkUrl" style="font:600 13.5px ui-monospace,Menlo,monospace;word-break:break-all;margin:6px 0 10px"></div>
+              <div class="row"><button class="btn min" data-hl="copiar">Copiar link</button><button class="btn min" data-hl="whats">Enviar por WhatsApp</button><button class="btn min" data-hl="email">Enviar por e-mail</button></div>
+            </div>
+          </div>
+          <div class="cardbox">
+            <h2>Link aberto da equipe</h2>
+            <p class="note">Endereço fixo para divulgar quando quiser (feiras, indicações, grupos). Quem se cadastra por ele entra na fila como "link aberto".</p>
+            <div class="panel" style="margin-top:10px"><div id="hAberto" style="font:600 13.5px ui-monospace,Menlo,monospace;word-break:break-all"></div><div class="row" style="margin-top:10px"><button class="btn min" id="hCopiaAberto">Copiar link</button></div></div>
+            <ul class="note" style="margin:12px 0 0;padding-left:18px">
+              <li>Valida o CNPJ e puxa razão social e endereço da Receita</li>
+              <li>Perguntas mudam conforme o tipo (produção, logística, casting)</li>
+              <li>Cartão CNPJ e comprovante bancário por foto ou PDF</li>
+              <li>Dados bancários ficam visíveis só para Financeiro e Administrador</li>
+            </ul>
+          </div>
+        </div>
+        <div class="cardbox"><h3 style="margin-bottom:10px">Fila de homologação</h3><div id="hFila"></div></div>
       </section>
 
       <section class="view" id="v-produto">
@@ -211,7 +244,7 @@
             <div class="grid" style="gap:10px;margin-top:8px">
               <label class="f">Nome<input type="text" id="uNome"></label>
               <label class="f">E-mail<input type="text" id="uEmail" inputmode="email"></label>
-              <label class="f">Perfil<select id="uPapel"><option value="leitura">Leitura — só consulta a base</option><option value="produtor">Produtor — consulta, usa a IA, avalia jobs</option><option value="materiais">Materiais — edita tudo, cotações e ensino</option><option value="admin">Administrador — tudo, inclusive usuários</option></select></label>
+              <label class="f">Perfil<select id="uPapel"><option value="leitura">Leitura — só consulta a base</option><option value="produtor">Produtor — consulta, usa a IA, avalia jobs</option><option value="materiais">Materiais — edita tudo, cotações, ensino e aprova homologação</option><option value="pre_producao">Pré-produção — igual a Materiais, sem a aprovação final</option><option value="financeiro">Financeiro — cadastro e dados de pagamento dos fornecedores</option><option value="admin">Administrador — tudo, inclusive usuários</option></select></label>
               <label class="f">Senha provisória<input type="text" id="uSenha"></label>
               <div class="row"><button class="btn min" id="uGerar" type="button">Gerar senha</button><button class="btn" id="uCriar">Criar usuário</button></div>
               <p class="note" id="uMsg"></p>
@@ -219,14 +252,15 @@
           </div>
           <div class="cardbox">
             <h2>O que cada perfil faz</h2>
-            <div class="scroll" style="margin-top:8px"><table><thead><tr><th>Ação</th><th>Leitura</th><th>Produtor</th><th>Materiais</th><th>Admin</th></tr></thead><tbody>
-              <tr><td>Consultar fornecedores</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
-              <tr><td>Ver documentos e avaliações</td><td></td><td>✓</td><td>✓</td><td>✓</td></tr>
-              <tr><td>Usar a IA de briefing</td><td></td><td>✓</td><td>✓</td><td>✓</td></tr>
-              <tr><td>Avaliar job</td><td></td><td>✓</td><td>✓</td><td>✓</td></tr>
-              <tr><td>Ver cotações e valores</td><td></td><td></td><td>✓</td><td>✓</td></tr>
-              <tr><td>Cadastrar, homologar, ensinar</td><td></td><td></td><td>✓</td><td>✓</td></tr>
-              <tr><td>Gerenciar usuários</td><td></td><td></td><td></td><td>✓</td></tr>
+            <div class="scroll" style="margin-top:8px"><table><thead><tr><th>Ação</th><th>Leitura</th><th>Produtor</th><th>Financeiro</th><th>Pré-produção</th><th>Materiais</th><th>Admin</th></tr></thead><tbody>
+              <tr><td>Consultar fornecedores</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+              <tr><td>Ver documentos</td><td></td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+              <tr><td>Usar a IA e avaliar jobs</td><td></td><td>✓</td><td></td><td>✓</td><td>✓</td><td>✓</td></tr>
+              <tr><td>Ver e conferir dados bancários</td><td></td><td></td><td>✓</td><td></td><td></td><td>✓</td></tr>
+              <tr><td>Cotações, projetos e ensino da IA</td><td></td><td></td><td></td><td>✓</td><td>✓</td><td>✓</td></tr>
+              <tr><td>Convidar fornecedor e conduzir a homologação</td><td></td><td></td><td></td><td>✓</td><td>✓</td><td>✓</td></tr>
+              <tr><td>Aprovação final (homologar ou reprovar)</td><td></td><td></td><td></td><td></td><td>✓</td><td>✓</td></tr>
+              <tr><td>Gerenciar usuários</td><td></td><td></td><td></td><td></td><td></td><td>✓</td></tr>
             </tbody></table></div>
           </div>
         </div>

@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Cadastro de fornecedor · SEA</title>
+<link rel="icon" href="assets/logo-sea-mini.png">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--co:#1240e0;--co2:#0b2fb0;--soft:#eef2ff;--ink:#0f172a;--mut:#5b6478;--line:#e2e6ef;--in:#cbd2e0;--bg:#f4f6fb;--ok:#0e7a4d;--okS:#e6f4ec;--warn:#9a5b00;--warnS:#fff4e0;--bad:#b42318;--badS:#fdeceb}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+.wrap{max-width:680px;margin:0 auto;min-height:100vh;background:#fff;display:flex;flex-direction:column}
+header{background:var(--co);color:#fff;padding:18px 20px 16px;position:sticky;top:0;z-index:5}
+header .top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+header img{height:26px;display:block}
+header .et{font-size:12.5px;color:#dce4ff}
+.bar{height:6px;background:rgba(255,255,255,.25);border-radius:99px;margin-top:12px}.bar i{display:block;height:6px;background:#fff;border-radius:99px;transition:width .3s}
+main{padding:22px 20px;flex:1;display:flex;flex-direction:column;gap:16px}
+h1{margin:0;font-size:23px;line-height:1.25}h2{margin:6px 0 0;font-size:16px}
+.sub{margin:4px 0 0;color:var(--mut);font-size:13.5px}
+label.f{display:flex;flex-direction:column;gap:6px;font-size:12.5px;font-weight:600;color:#3b4256}
+label.f .opt{font-weight:400;color:var(--mut)}
+input,select,textarea{font:inherit;color:var(--ink);border:1px solid var(--in);border-radius:10px;padding:11px 12px;background:#fff;width:100%;min-height:46px}
+textarea{min-height:84px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--co);outline-offset:0;border-color:var(--co)}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:520px){.g2{grid-template-columns:1fr}}
+.q{display:flex;flex-direction:column;gap:8px}.q>span{font-size:12.5px;font-weight:600;color:#3b4256}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{border:1px solid var(--in);background:#fff;color:#3b4256;border-radius:99px;padding:8px 14px;font:500 13.5px Inter,sans-serif;min-height:40px;cursor:pointer}
+.chips button[aria-pressed=true]{border:2px solid var(--co);background:var(--soft);color:var(--co);font-weight:600;padding:7px 13px}
+.ramo{display:flex;flex-direction:column;gap:10px}
+.ramo button{text-align:left;border:1px solid var(--in);background:#fff;border-radius:12px;padding:12px 14px;font:inherit;cursor:pointer;min-height:58px}
+.ramo button b{display:block;font-size:15px}.ramo button small{color:var(--mut);font-size:12.5px}
+.ramo button[aria-pressed=true]{border:2px solid var(--co);background:var(--soft);padding:11px 13px}.ramo button[aria-pressed=true] b{color:var(--co)}
+.box{border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:12px}
+.ok{background:var(--okS);color:#0e5a39;border-radius:10px;padding:12px;font-size:13px}
+.warn{background:var(--warnS);color:#7a4700;border-radius:10px;padding:12px;font-size:13px}
+.err{background:var(--badS);color:var(--bad);border-radius:10px;padding:12px;font-size:13px}
+.file{display:flex;align-items:center;gap:12px;border:2px dashed #9aa6c2;border-radius:12px;padding:12px}
+.file.has{border:1px solid var(--line)}
+.file .ic{width:30px;height:30px;flex:none;border-radius:99px;background:var(--soft);color:var(--co);display:grid;place-items:center;font-weight:700}
+.file.has .ic{background:var(--okS);color:var(--ok)}
+.file .t{flex:1;min-width:0}.file .t b{display:block;font-size:14px}.file .t small{color:var(--mut);font-size:12.5px;overflow-wrap:anywhere}
+.file .bt{display:flex;gap:6px;flex-wrap:wrap}
+.btn{background:var(--co);color:#fff;border:0;border-radius:12px;padding:13px 18px;font:600 15px Inter,sans-serif;min-height:48px;cursor:pointer}
+.btn:hover{background:var(--co2)}.btn:disabled{opacity:.6;cursor:default}
+.btn.sec{background:#fff;color:var(--ink);border:1px solid var(--in)}
+.btn.min{padding:8px 12px;font-size:13px;min-height:40px;border-radius:10px}
+.btn.lin{background:#fff;color:var(--co);border:1px solid var(--co)}
+footer{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line);padding:12px 20px 14px;display:flex;flex-direction:column;gap:6px}
+footer .r{display:flex;gap:10px}footer .r .btn{flex:1}footer .r .btn.go{flex:2}
+footer small{text-align:center;color:var(--mut);font-size:12px;min-height:16px}
+.chk{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:#3b4256}.chk input{width:22px;height:22px;min-height:0;flex:none;margin:0}
+dl{display:grid;grid-template-columns:minmax(120px,38%) 1fr;gap:6px 12px;margin:0;font-size:13.5px}dt{color:var(--mut)}dd{margin:0;overflow-wrap:anywhere}
+.center{text-align:center;padding:40px 10px;display:flex;flex-direction:column;align-items:center;gap:12px}
+.big{width:64px;height:64px;border-radius:99px;background:var(--okS);color:var(--ok);display:grid;place-items:center;font-size:30px;font-weight:700}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><div class="top"><img src="assets/logo-sea.png" alt="SEA"><span class="et" id="et"></span></div><div class="bar"><i id="bar" style="width:0"></i></div></header>
+  <main id="main"><div class="center"><p class="sub">Carregando…</p></div></main>
+  <footer id="foot" hidden><div class="r"><button class="btn sec" id="voltar" type="button">Voltar</button><button class="btn go" id="avancar" type="button">Continuar</button></div><small id="salvo"></small></footer>
+</div>
+<script>
+(()=>{
+const URL_F='__SUPA_URL__/functions/v1/cadastro-fornecedor',KEY='__SUPA_KEY__';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=s=>String(s??'').replace(/\D/g,'');
+const cnpjOk=d=>{if(d.length!==14||/^(\d)\1+$/.test(d))return false;const dv=(b,p)=>{const s=p.reduce((a,x,i)=>a+Number(b[i])*x,0)%11;return s<2?0:11-s};const p1=[5,4,3,2,9,8,7,6,5,4,3,2];return dv(d,p1)==d[12]&&dv(d,[6,...p1])==d[13]};
+const mascara=d=>{d=num(d).slice(0,14);return d.replace(/^(\d{2})(\d)/,'$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/,'$1.$2.$3').replace(/\.(\d{3})(\d)/,'.$1/$2').replace(/(\d{4})(\d)/,'$1-$2')};
+const TOKEN=(new URLSearchParams(location.search).get('c')||'').toLowerCase();
+async function api(acao,b={}){const r=await fetch(URL_F,{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY,Authorization:'Bearer '+KEY},body:JSON.stringify({acao,token:TOKEN,...b})});const j=await r.json().catch(()=>({erro:'Sem resposta do servidor.'}));if(!r.ok&&!j.erro)j.erro='Erro '+r.status;return j}
+
+const UFS=["AC","AL","AM","AP","BA","CE","DF","ES","GO","MA","MG","MS","MT","PA","PB","PE","PI","PR","RJ","RN","RO","RR","RS","SC","SE","SP","TO"];
+const SN=['Sim','Não'];
+const RAMOS={producao:{t:'Produção de materiais',d:'Gráfica, comunicação visual, cenografia, marcenaria, serralheria, displays, instalação',area:'Produção de Materiais',cats:["Comunicação Visual","Gráfica","Cenografia","Marcenaria","Serralheria","Displays e Acrílico","Fachadas","Fornecedor de Materiais","Brindes e Promocionais","Confecção e Uniformes","Fabricante de Produtos","Instalação e Rollout"]},
+  logistica:{t:'Logística e transporte',d:'Frete, distribuição, armazenagem, manuseio e montagem de kits',area:'Serviços de Campo',cats:["Logística e Manuseio","Instalação e Rollout"]},
+  casting:{t:'Casting e talentos',d:'Modelos, atores, promotores, recepcionistas, influenciadores',area:'Eventos e Experiência',cats:["Staff e Equipes","Artístico e Beleza"]}};
+const BANCOS=["Banco do Brasil (001)","Bradesco (237)","Itaú (341)","Santander (033)","Caixa Econômica Federal (104)","Nubank (260)","Inter (077)","C6 Bank (336)","Sicoob (756)","Sicredi (748)","BTG Pactual (208)","Safra (422)","Banrisul (041)","Mercado Pago (323)","PagBank (290)","Stone (197)","Cora (403)"];
+
+// campos: k = chave; g = grupo (capacidade/equipamentos) → salvo como {rótulo: valor}
+const F={
+ atuacao:[
+  {k:'categorias',t:'O que sua empresa faz',ty:'multi',opts:r=>RAMOS[r].cats,req:1},
+  {k:'especialidades',t:'Especialidades',ty:'multi',ramo:'producao',opts:["Acrílico","Impressão digital","Displays temporários","Displays permanentes","Marcenaria","Serralheria","MDF / Compensado / OSB","Comunicação Visual","Mobiliário","Cenografia","Stands / eventos","Materiais sustentáveis"]},
+  {k:'servicos',t:'Serviços oferecidos',ty:'multi',ramo:'producao',opts:["Desenvolvimento técnico / engenharia","Prototipagem","Mockup funcional","Produção seriada","Logística própria","Armazenagem","Instalação","Manutenção","Desmontagem","Atendimento emergencial"]},
+  {k:'ufsDiretas',t:'Estados que atende diretamente',ty:'ufs',req:1},
+  {k:'ufsParceiros',t:'Estados que atende via parceiros',ty:'ufs',opc:1},
+  {k:'equipeInstalacao',t:'Tem equipe própria de instalação?',ty:'sn',ramo:'producao'},
+  {k:'anoFundacao',t:'Ano de fundação',ty:'num',half:1},
+  {k:'colaboradores',t:'Número de colaboradores',ty:'num',half:1},
+  {k:'clientes',t:'Principais clientes ou marcas atendidas',ty:'txt',opc:1},
+  {k:'diferencial',t:'Diferencial da empresa',ty:'area',opc:1},
+  {k:'jaAtendeu4zero4',t:'Já atendeu alguma agência do Grupo 4ZERO4 (SEA, VOE, Hit Makers, Imagineers)?',ty:'sn'},
+  {k:'aceitaVT',t:'Aceita visita técnica da nossa equipe?',ty:'sn'}],
+ capacidade:{
+  producao:[
+   {k:'cap_m2',g:'capacidade',t:'Impressão – m² por mês',ty:'sel',opts:["Não faz","Até 1.000 m²","1.000 a 5.000 m²","5.000 a 10.000 m²","Acima de 10.000 m²"]},
+   {k:'cap_pecas',g:'capacidade',t:'Peças gráficas por mês (wobblers, réguas, adesivos)',ty:'sel',opts:["Não faz","Até 5.000 un","5.000 a 20.000 un","Acima de 20.000 un"]},
+   {k:'cap_displays',g:'capacidade',t:'Displays por mês',ty:'sel',opts:["Não faz","Até 50 un","50 a 200 un","200 a 500 un","Acima de 500 un"]},
+   {k:'cap_projetos',g:'capacidade',t:'Cenografia – projetos simultâneos',ty:'sel',opts:["Não faz","1 a 2 projetos","3 a 5 projetos","Acima de 5 projetos"]},
+   {k:'cap_pdvs',g:'capacidade',t:'Instalação – PDVs por mês',ty:'sel',opts:["Não faz","Até 100 PDVs","100 a 500 PDVs","Acima de 500 PDVs"]},
+   {k:'cap_interna',g:'capacidade',t:'Produção interna (%)',ty:'num',half:1,suf:'%'},
+   {k:'cap_area',g:'capacidade',t:'Área total da fábrica (m²)',ty:'num',half:1},
+   {k:'lt_impressos',g:'capacidade',t:'Prazo médio – impressos (dias úteis)',ty:'num',half:1},
+   {k:'lt_displays',g:'capacidade',t:'Prazo médio – displays (dias úteis)',ty:'num',half:1},
+   {k:'lt_ceno',g:'capacidade',t:'Prazo médio – cenografia (dias úteis)',ty:'num',half:1},
+   {k:'lt_inst',g:'capacidade',t:'Prazo médio – instalação (dias úteis)',ty:'num',half:1},
+   {k:'cap_doca',g:'capacidade',t:'Tem doca para carga e descarga?',ty:'sn'},
+   {k:'eq_impressao',g:'equipamentos',t:'Impressão digital (tipo / largura / tecnologia)',ty:'txt',opc:1},
+   {k:'eq_cnc',g:'equipamentos',t:'CNC Router (área útil / espessura máx.)',ty:'txt',opc:1},
+   {k:'eq_laser',g:'equipamentos',t:'Laser (CO₂ / fibra – área útil)',ty:'txt',opc:1},
+   {k:'eq_solda',g:'equipamentos',t:'Tipo de solda',ty:'multi',opts:["Não possui","Elétrica","MIG","TIG"]},
+   {k:'eq_pintura',g:'equipamentos',t:'Tipo de pintura',ty:'multi',opts:["Não possui","PU","Automotiva","Eletrostática"]},
+   {k:'eq_softwares',g:'equipamentos',t:'Softwares usados',ty:'txt',opc:1},
+   {k:'controleQualidade',t:'Tem controle de qualidade antes da entrega?',ty:'sn'},
+   {k:'tempoGarantia',t:'Garantia oferecida (meses)',ty:'num',half:1,opc:1}],
+  logistica:[
+   {k:'lg_modais',g:'capacidade',t:'Modais',ty:'multi',opts:["Rodoviário fracionado","Rodoviário dedicado","Aéreo","Courier / expresso","Moto"]},
+   {k:'lg_frota',g:'capacidade',t:'Frota',ty:'sel',opts:["Própria","Agregada","Própria e agregada","Não tem (subcontrata)"]},
+   {k:'lg_veiculos',g:'capacidade',t:'Tipos de veículo',ty:'multi',opts:["Moto","Fiorino / utilitário","VUC","3/4","Toco","Truck","Carreta"]},
+   {k:'lg_qtd',g:'capacidade',t:'Quantidade de veículos',ty:'num',half:1},
+   {k:'lg_rntrc',g:'capacidade',t:'RNTRC (ANTT)',ty:'txt',half:1,opc:1},
+   {k:'lg_seguros',g:'capacidade',t:'Seguros',ty:'multi',opts:["RCTR-C","RC-DC","RC-V","Não possui"]},
+   {k:'lg_rastreio',g:'capacidade',t:'Rastreamento em tempo real?',ty:'sn'},
+   {k:'lg_pod',g:'capacidade',t:'Comprovante de entrega digital (foto/assinatura)?',ty:'sn'},
+   {k:'lg_armazem',g:'capacidade',t:'Armazém (m²)',ty:'num',half:1,opc:1},
+   {k:'lg_wms',g:'capacidade',t:'Usa sistema de estoque (WMS)?',ty:'sn'},
+   {k:'lg_servicos',g:'capacidade',t:'Serviços',ty:'multi',opts:["Manuseio e montagem de kits","Logística reversa","Armazenagem","Montagem / instalação","Distribuição para PDVs"]},
+   {k:'lg_prazo',g:'capacidade',t:'Prazo médio de entrega a partir de SP (dias úteis)',ty:'num',half:1},
+   {k:'lg_cte',g:'capacidade',t:'Emite CT-e / MDF-e?',ty:'sn'}],
+  casting:[
+   {k:'ct_tipos',g:'capacidade',t:'Tipos de talento',ty:'multi',opts:["Modelos","Atores","Promotores","Recepcionistas","Figuração","Influenciadores","Apresentadores / MCs","Coordenadores de equipe"]},
+   {k:'ct_base',g:'capacidade',t:'Tamanho da base de talentos',ty:'num',half:1},
+   {k:'ct_prazo',g:'capacidade',t:'Prazo médio de seleção (dias)',ty:'num',half:1},
+   {k:'ct_contrato',g:'capacidade',t:'Forma de contratação dos talentos',ty:'multi',opts:["RPA","PJ / MEI","CLT intermitente","CLT"]},
+   {k:'ct_drt',g:'capacidade',t:'Trabalha com registro DRT / SATED quando exigido?',ty:'sn'},
+   {k:'ct_imagem',g:'capacidade',t:'Cessão de direito de imagem incluída?',ty:'sn'},
+   {k:'ct_uniforme',g:'capacidade',t:'Fornece uniforme?',ty:'sn'},
+   {k:'ct_treino',g:'capacidade',t:'Faz treinamento da equipe?',ty:'sn'},
+   {k:'ct_seguro',g:'capacidade',t:'Seguro de acidentes para a equipe?',ty:'sn'},
+   {k:'ct_menores',g:'capacidade',t:'Trabalha com menores de idade (com alvará)?',ty:'sn'},
+   {k:'ct_book',g:'capacidade',t:'Link do book / portfólio',ty:'txt',opc:1}]},
+ fiscal:[
+  {k:'regime',t:'Regime tributário',ty:'sel',opts:["Simples Nacional","Lucro Presumido","Lucro Real","MEI – Microempreendedor Individual"],req:1},
+  {k:'emiteNF',t:'Emite nota fiscal de',ty:'sel',opts:["Produtos","Serviços","Produtos e serviços"],req:1},
+  {k:'beneficioFiscal',t:'Benefício fiscal vigente',ty:'sel',opts:["Não","Sim – Estadual","Sim – Municipal","Sim – Federal"]},
+  {k:'creditoImpostos',t:'Trabalha com crédito de ICMS / IPI / PIS / COFINS?',ty:'sel',opts:["Sim","Não","Parcial"]},
+  {k:'formaPagamento',t:'Forma de pagamento preferida',ty:'sel',opts:["Boleto","Transferência / TED","PIX"]},
+  {k:'prazoPagamento',t:'Prazo de pagamento aceito (dias)',ty:'num',half:1},
+  {k:'pedidoMinimo',t:'Pedido mínimo (R$)',ty:'num',half:1,opc:1},
+  {k:'contrato',t:'Trabalha com contrato?',ty:'sn'}]};
+
+const ETAPAS=['Empresa','Contato e endereço','Atuação e cobertura','Capacidade e condições','Documentos e pagamento','Revisar e enviar'];
+let R={capacidade:{},equipamentos:{}},B={tipoConta:'Conta corrente'},A={},etapa=0,RF=null,conv={},tSalvar=null;
+const set=(k,v,g)=>{if(g){R[g]=R[g]||{};R[g][k]=v}else R[k]=v;agendar()};
+const get=(k,g)=>g?(R[g]||{})[k]:R[k];
+
+function agendar(){clearTimeout(tSalvar);$('#salvo').textContent='Salvando…';tSalvar=setTimeout(salvarRasc,1200)}
+async function salvarRasc(){const hora=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+  if(TOKEN){const j=await api('salvar',{rascunho:R,etapa});$('#salvo').textContent=j.ok?`Salvo automaticamente às ${hora}. Você pode fechar e voltar por este link.`:''}
+  else{try{localStorage.setItem('sea-cadastro',JSON.stringify({R,etapa}));$('#salvo').textContent=`Salvo neste aparelho às ${hora}.`}catch(_){$('#salvo').textContent=''}}}
+
+/* ---------- campos ---------- */
+function campo(c){const g=c.g,v=get(c.k,g),req=c.req||(!c.opc&&!['multi','ufs'].includes(c.ty))?'':'',opc=c.opc?' <span class="opt">(opcional)</span>':'';
+  const id=`c_${c.k}`;
+  if(c.ty==='sn')return `<div class="q"><span>${esc(c.t)}${opc}</span><div class="chips" data-sn="${c.k}" data-g="${g||''}">${SN.map(o=>`<button type="button" aria-pressed="${v===o}" data-v="${o}">${o}</button>`).join('')}</div></div>`;
+  if(c.ty==='multi'||c.ty==='ufs'){const opts=c.ty==='ufs'?['Todos',...UFS]:(typeof c.opts==='function'?c.opts(R.ramo):c.opts);const sel=Array.isArray(v)?v:[];
+    return `<div class="q"><span>${esc(c.t)}${opc}${c.ty==='multi'?' <span class="opt">— marque quantos quiser</span>':''}</span><div class="chips" data-multi="${c.k}" data-g="${g||''}" data-ufs="${c.ty==='ufs'?1:''}">${opts.map(o=>`<button type="button" aria-pressed="${sel.includes(o)}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div></div>`}
+  if(c.ty==='sel')return `<label class="f">${esc(c.t)}${opc}<select id="${id}" data-k="${c.k}" data-g="${g||''}"><option value="">Selecione</option>${c.opts.map(o=>`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select></label>`;
+  if(c.ty==='area')return `<label class="f">${esc(c.t)}${opc}<textarea id="${id}" data-k="${c.k}" data-g="${g||''}">${esc(v||'')}</textarea></label>`;
+  return `<label class="f">${esc(c.t)}${opc}<input id="${id}" data-k="${c.k}" data-g="${g||''}" ${c.ty==='num'?'inputmode="numeric"':''} value="${esc(v??'')}"></label>`}
+function grupo(lista){const vis=lista.filter(c=>!c.ramo||c.ramo===R.ramo);let h='',meia=[];
+  const flush=()=>{if(meia.length){h+=`<div class="g2">${meia.join('')}</div>`;meia=[]}};
+  for(const c of vis){if(c.half){meia.push(campo(c));if(meia.length===2)flush()}else{flush();h+=campo(c)}}flush();return h}
+
+/* ---------- telas ---------- */
+function tela(){const m=$('#main');$('#et').textContent=`Etapa ${etapa+1} de ${ETAPAS.length}`;$('#bar').style.width=((etapa+1)/ETAPAS.length*100)+'%';
+  $('#foot').hidden=false;$('#voltar').hidden=etapa===0;$('#avancar').textContent=etapa===ETAPAS.length-1?'Enviar cadastro':'Continuar';
+  let h=`<div><h1>${esc(ETAPAS[etapa])}</h1>`;
+  if(etapa===0){h+=`<p class="sub">${conv.empresa?`Convite para <b>${esc(conv.empresa)}</b>. `:''}Cadastro de fornecedores do Departamento de Materiais da SEA (Grupo 4ZERO4). Leva cerca de 15 minutos e salva sozinho.</p></div>
+    <label class="f">CNPJ<input id="cnpj" inputmode="numeric" placeholder="00.000.000/0000-00" value="${esc(mascara(R.cnpj||''))}"></label><div id="rf">${rfBox()}</div>
+    <label class="f">Nome fantasia<input data-k="nome" value="${esc(R.nome||'')}"></label><label class="f">Razão social<input data-k="razao" value="${esc(R.razao||'')}"></label>
+    <div class="q"><span>Qual é a principal área da sua empresa?</span><div class="ramo">${Object.entries(RAMOS).map(([k,r])=>`<button type="button" data-ramo="${k}" aria-pressed="${R.ramo===k}"><b>${esc(r.t)}</b><small>${esc(r.d)}</small></button>`).join('')}</div></div>`}
+  else if(etapa===1){h+=`<p class="sub">Como falamos com vocês e onde fica a empresa.</p></div>
+    <div class="g2">${campo({k:'contatoNome',t:'Nome do contato principal'})}${campo({k:'contatoCargo',t:'Cargo'})}</div>
+    <div class="g2">${campo({k:'telefone',t:'Telefone / WhatsApp'})}${campo({k:'email',t:'E-mail'})}</div>
+    ${campo({k:'endereco',t:'Endereço completo'})}<div class="g2">${campo({k:'complemento',t:'Complemento',opc:1})}${campo({k:'cidade',t:'Cidade'})}</div>
+    <label class="f">UF da sede<select data-k="uf"><option value="">Selecione</option>${UFS.map(u=>`<option ${u===R.uf?'selected':''}>${u}</option>`).join('')}</select></label>${campo({k:'site',t:'Site ou Instagram',opc:1})}`}
+  else if(etapa===2)h+=`<p class="sub">O que vocês fazem e onde atendem.</p></div>`+grupo(F.atuacao);
+  else if(etapa===3)h+=`<p class="sub">Use números aproximados. Nossa equipe confirma na visita técnica.</p></div><h2>${esc(RAMOS[R.ramo].t)}</h2>`+grupo(F.capacidade[R.ramo])+`<h2 style="margin-top:8px">Fiscal e comercial</h2>`+grupo(F.fiscal);
+  else if(etapa===4)h+=`<p class="sub">Você pode tirar uma foto pelo celular ou anexar um PDF.</p></div>${arqBox('cartao','Cartão CNPJ','Obrigatório')}
+    <div class="box"><div><b>Dados bancários para pagamento</b><p class="sub">A conta precisa estar no CNPJ da empresa. Esses dados só são vistos pelo financeiro da SEA.</p></div>
+     <label class="f">Banco<input list="bancos" data-b="banco" value="${esc(B.banco||'')}" placeholder="Digite ou escolha o banco"><datalist id="bancos">${BANCOS.map(b=>`<option value="${esc(b)}">`).join('')}</datalist></label>
+     <div class="g2"><label class="f">Agência<input data-b="agencia" inputmode="numeric" value="${esc(B.agencia||'')}" placeholder="0000"></label><label class="f">Conta com dígito<input data-b="conta" inputmode="numeric" value="${esc(B.conta||'')}" placeholder="00000-0"></label></div>
+     <div class="chips" data-btipo>${['Conta corrente','Poupança','Conta pagamento'].map(o=>`<button type="button" aria-pressed="${B.tipoConta===o}" data-v="${o}">${o}</button>`).join('')}</div>
+     <label class="f">Chave Pix <span class="opt">(opcional)</span><input data-b="pix" value="${esc(B.pix||'')}" placeholder="CNPJ, e-mail ou chave aleatória"></label>
+     <label class="f">CNPJ do titular da conta<input data-b="titularDoc" inputmode="numeric" value="${esc(mascara(B.titularDoc??R.cnpj??''))}"></label>
+     ${B.titularDoc&&num(B.titularDoc)!==num(R.cnpj)?'<div class="warn">O titular informado é diferente do CNPJ da empresa. O financeiro vai precisar conferir antes de liberar pagamentos.</div>':''}
+     ${arqBox('comprovante','Comprovante da conta','Opcional · cabeçalho do extrato ou declaração do banco')}</div>
+    <label class="chk"><input type="checkbox" id="lgpd" ${R.aceiteLGPD?'checked':''}> Autorizo o uso destes dados para cadastro, homologação e pagamento de fornecedores pelo Grupo 4ZERO4, conforme a LGPD.</label>`;
+  else h+=`<p class="sub">Confira antes de enviar. Depois do envio, nossa equipe analisa e entra em contato.</p></div>${resumo()}`;
+  m.innerHTML=h+`<div id="msg"></div>`;window.scrollTo(0,0)}
+function rfBox(){if(!RF)return '';if(RF.erro)return `<div class="err">${esc(RF.erro)}</div>`;if(RF.indisponivel)return '<div class="warn">Não conseguimos consultar a Receita agora. Preencha os dados à mão; nossa equipe confere depois.</div>';
+  const r=RF.receita;return `<div class="${/ativa/i.test(r.situacao)?'ok':'warn'}"><b>Encontramos sua empresa na Receita</b><br>${esc(r.razao)} · ${esc([r.cidade,r.uf].filter(Boolean).join('/'))} · situação ${esc(r.situacao||'—')}<br>Endereço e regime já foram preenchidos. Confira nas próximas etapas.</div>`}
+function arqBox(campo,t,sub){const a=A[campo];return `<div class="file ${a?'has':''}"><span class="ic" aria-hidden="true">${a?'✓':'+'}</span><div class="t"><b>${esc(t)}</b><small>${a?esc(a.nome)+' · '+Math.round(a.tam/1024)+' KB':esc(sub)}</small></div>
+  <div class="bt">${a?`<button type="button" class="btn min sec" data-rm="${campo}">Trocar</button>`:`<label class="btn min lin" style="display:inline-flex;align-items:center">Tirar foto<input type="file" accept="image/*" capture="environment" data-arq="${campo}" hidden></label><label class="btn min" style="display:inline-flex;align-items:center">Anexar PDF<input type="file" accept="application/pdf,image/*" data-arq="${campo}" hidden></label>`}</div></div>`}
+function resumo(){const r=RAMOS[R.ramo],lin=(k,v)=>v!=null&&v!==''&&!(Array.isArray(v)&&!v.length)?`<dt>${esc(k)}</dt><dd>${esc(Array.isArray(v)?v.join(', '):v)}</dd>`:'';
+  return `<div class="box"><dl>${lin('CNPJ',mascara(R.cnpj))}${lin('Empresa',R.nome)}${lin('Razão social',R.razao)}${lin('Área',r?.t)}${lin('Contato',[R.contatoNome,R.contatoCargo].filter(Boolean).join(' · '))}${lin('Telefone',R.telefone)}${lin('E-mail',R.email)}${lin('Cidade / UF',[R.cidade,R.uf].filter(Boolean).join(' / '))}${lin('Atuação',R.categorias)}${lin('Atende',R.ufsDiretas)}${lin('Regime',R.regime)}${lin('Prazo de pagamento',R.prazoPagamento?R.prazoPagamento+' dias':'')}</dl></div>
+   <div class="box"><dl>${lin('Cartão CNPJ',A.cartao?.nome)}${lin('Banco',B.banco)}${lin('Agência / conta',[B.agencia,B.conta].filter(Boolean).join(' / '))}${lin('Comprovante',A.comprovante?.nome)}</dl></div>
+   <div class="row"><button type="button" class="btn min sec" data-ir="0">Editar dados</button></div>`}
+
+/* ---------- validação ---------- */
+function valida(){const e=[];
+  if(etapa===0){if(!cnpjOk(num(R.cnpj)))e.push('Informe um CNPJ válido.');if(!R.nome)e.push('Informe o nome fantasia.');if(!R.ramo)e.push('Escolha a área da empresa.')}
+  if(etapa===1){for(const[k,t]of[['contatoNome','nome do contato'],['telefone','telefone'],['email','e-mail'],['cidade','cidade'],['uf','UF']])if(!R[k])e.push(`Preencha ${t}.`);if(R.email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(R.email))e.push('E-mail inválido.')}
+  if(etapa===2){if(!(R.categorias||[]).length)e.push('Marque o que sua empresa faz.');if(!(R.ufsDiretas||[]).length)e.push('Marque os estados que atende.')}
+  if(etapa===3){if(!R.regime)e.push('Informe o regime tributário.');if(!R.emiteNF)e.push('Informe o tipo de nota fiscal.')}
+  if(etapa===4){if(!A.cartao)e.push('Anexe o cartão CNPJ.');if(!B.banco||!num(B.agencia)||!num(B.conta))e.push('Preencha banco, agência e conta.');if(!R.aceiteLGPD)e.push('Marque a autorização de uso dos dados (LGPD).')}
+  $('#msg').innerHTML=e.length?`<div class="err">${e.map(esc).join('<br>')}</div>`:'';if(e.length)$('#msg').scrollIntoView({behavior:'smooth',block:'center'});return !e.length}
+
+/* ---------- eventos ---------- */
+document.addEventListener('input',e=>{const t=e.target;
+  if(t.id==='cnpj'){t.value=mascara(t.value);R.cnpj=num(t.value);if(R.cnpj.length===14)consulta();return}
+  if(t.dataset.k!=null){set(t.dataset.k,t.value,t.dataset.g||null);return}
+  if(t.dataset.b!=null){B[t.dataset.b]=t.dataset.b==='titularDoc'?num(t.value):t.value;if(t.dataset.b==='titularDoc')t.value=mascara(t.value)}});
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='lgpd'){R.aceiteLGPD=t.checked;agendar()}if(t.dataset.arq)anexar(t.dataset.arq,t.files[0]);if(t.dataset.b==='titularDoc')tela()});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.ramo){R.ramo=b.dataset.ramo;R.categorias=(R.categorias||[]).filter(c=>RAMOS[R.ramo].cats.includes(c));agendar();for(const x of document.querySelectorAll('[data-ramo]'))x.setAttribute('aria-pressed',x===b);return}
+  const sn=b.closest('[data-sn]');if(sn){set(sn.dataset.sn,b.dataset.v,sn.dataset.g||null);for(const x of sn.children)x.setAttribute('aria-pressed',x===b);return}
+  const mu=b.closest('[data-multi]');if(mu){const g=mu.dataset.g||null,k=mu.dataset.multi;let v=[...(get(k,g)||[])];const o=b.dataset.v;
+    if(v.includes(o))v=v.filter(x=>x!==o);else{if(mu.dataset.ufs)v=o==='Todos'?['Todos']:v.filter(x=>x!=='Todos');if(/^Não possui$/.test(o))v=[];else v=v.filter(x=>x!=='Não possui');v.push(o)}
+    set(k,v,g);for(const x of mu.children)x.setAttribute('aria-pressed',v.includes(x.dataset.v));return}
+  const bt=b.closest('[data-btipo]');if(bt){B.tipoConta=b.dataset.v;for(const x of bt.children)x.setAttribute('aria-pressed',x===b);return}
+  if(b.dataset.rm){delete A[b.dataset.rm];tela();return}
+  if(b.dataset.ir!=null){etapa=+b.dataset.ir;tela()}});
+$('#voltar').addEventListener('click',()=>{if(etapa>0){etapa--;tela()}});
+$('#avancar').addEventListener('click',async()=>{if(!valida())return;if(etapa<ETAPAS.length-1){etapa++;agendar();tela();return}await enviar()});
+
+let tCons=null;
+function consulta(){clearTimeout(tCons);tCons=setTimeout(async()=>{const d=num(R.cnpj);if(!cnpjOk(d)){RF={erro:'CNPJ inválido. Confira os 14 números.'};$('#rf').innerHTML=rfBox();return}
+  $('#rf').innerHTML='<p class="sub">Consultando a Receita…</p>';RF=await api('cnpj',{cnpj:d});
+  if(RF.receita){const r=RF.receita;R.razao=r.razao||R.razao;if(!R.nome)R.nome=r.fantasia||r.razao;if(!R.endereco)R.endereco=r.endereco;if(!R.complemento)R.complemento=r.complemento;if(!R.cidade)R.cidade=r.cidade;if(!R.uf)R.uf=r.uf;if(!R.regime&&r.regime)R.regime=r.regime;if(!R.anoFundacao&&r.abertura)R.anoFundacao=r.abertura.slice(0,4);R.cnae=r.cnae;R.porte=r.porte;R.naturezaJuridica=r.natureza;
+    for(const k of['nome','razao']){const i=document.querySelector(`[data-k="${k}"]`);if(i)i.value=R[k]||''}}
+  $('#rf').innerHTML=rfBox();agendar()},350)}
+
+async function anexar(campo,f){if(!f)return;const okT=/^(application\/pdf|image\/)/.test(f.type);if(!okT){toastMsg('Envie PDF ou foto.');return}
+  try{let blob=f,mime=f.type;
+    if(/^image\/(jpeg|png|webp)$/.test(f.type)){const img=await createImageBitmap(f);const k=Math.min(1,2000/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);blob=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.82));mime='image/jpeg'}
+    if(blob.size>10*1024*1024){toastMsg('Arquivo maior que 10 MB. Envie uma versão menor.');return}
+    const b64=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(blob)});
+    A[campo]={nome:f.name||(campo+'.jpg'),mime,b64,tam:blob.size};tela()}catch(err){toastMsg('Não foi possível ler o arquivo. Tente outro.')}}
+function toastMsg(t){const m=$('#msg');if(m)m.innerHTML=`<div class="err">${esc(t)}</div>`}
+
+async function enviar(){const b=$('#avancar');b.disabled=true;b.textContent='Enviando…';
+  const dados={...R,cnpj:num(R.cnpj),contato:[R.contatoNome,R.contatoCargo].filter(Boolean).join(' / '),area:RAMOS[R.ramo].area,ufsDiretas:(R.ufsDiretas||[]).join('; '),ufsParceiros:(R.ufsParceiros||[]).join('; '),nacional:(R.ufsDiretas||[]).includes('Todos')?'Sim':'Não',garantia:R.tempoGarantia?'Sim':'',capacidade:{},equipamentos:{}};
+  const rot={};for(const c of[...F.capacidade[R.ramo]])if(c.g)rot[c.k]=[c.g,c.t];
+  for(const g of['capacidade','equipamentos'])for(const[k,v]of Object.entries(R[g]||{})){if(!rot[k]||v===''||v==null||(Array.isArray(v)&&!v.length))continue;dados[rot[k][0]][rot[k][1]]=Array.isArray(v)?v.join(', '):String(v)}
+  const arquivos=Object.entries(A).map(([campo,a])=>({campo,nome:a.nome,mime:a.mime,b64:a.b64}));
+  const j=await api('enviar',{dados,banco:{...B,titular:R.razao},arquivos});
+  if(j.erro){b.disabled=false;b.textContent='Enviar cadastro';toastMsg(j.erro);return}
+  try{localStorage.removeItem('sea-cadastro')}catch(_){}
+  $('#foot').hidden=true;$('#bar').style.width='100%';$('#et').textContent='Enviado';
+  $('#main').innerHTML=`<div class="center"><div class="big" aria-hidden="true">✓</div><h1>Cadastro enviado</h1><p class="sub">Obrigado! O Departamento de Materiais da SEA vai analisar as informações e entra em contato, inclusive para agendar a visita técnica quando for o caso.</p></div>`}
+
+async function inicio(){const j=await api('abrir');
+  if(j.erro){$('#main').innerHTML=`<div class="center"><h1>Link indisponível</h1><p class="sub">${esc(j.erro)}</p></div>`;return}
+  if(j.enviado){$('#main').innerHTML=`<div class="center"><div class="big" aria-hidden="true">✓</div><h1>Cadastro já enviado</h1><p class="sub">Recebemos o cadastro${j.empresa?' de '+esc(j.empresa):''}. Se precisar mudar algo, fale com a equipe da SEA.</p></div>`;return}
+  conv=j;if(j.rascunho&&Object.keys(j.rascunho).length){R={capacidade:{},equipamentos:{},...j.rascunho};etapa=Math.min(j.etapa||0,ETAPAS.length-2)}
+  else if(!TOKEN){try{const s=JSON.parse(localStorage.getItem('sea-cadastro')||'null');if(s?.R){R=s.R;etapa=Math.min(s.etapa||0,ETAPAS.length-2)}}catch(_){}}
+  if(!R.ramo&&j.tipo)R.ramo=j.tipo;if(!R.nome&&j.empresa)R.nome=j.empresa;
+  if(etapa>0&&!R.ramo)etapa=0;tela()}
+inicio();
+})();
+</script>
+</body>
+</html>

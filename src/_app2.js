@@ -12,17 +12,22 @@ const cut=(s,n)=>{s=String(s||'');return s.length>n?s.slice(0,n)+'…':s};
 
 const CATS=[["Comunicação Visual","Produção de Materiais"],["Gráfica","Produção de Materiais"],["Cenografia","Produção de Materiais"],["Marcenaria","Produção de Materiais"],["Serralheria","Produção de Materiais"],["Displays e Acrílico","Produção de Materiais"],["Fachadas","Produção de Materiais"],["Fornecedor de Materiais","Produção de Materiais"],["Brindes e Promocionais","Produção de Materiais"],["Confecção e Uniformes","Produção de Materiais"],["Fabricante de Produtos","Produção de Materiais"],["Instalação e Rollout","Serviços de Campo"],["Logística e Manuseio","Serviços de Campo"],["Locação de Mobiliário","Eventos e Experiência"],["Som, Luz e Audiovisual","Eventos e Experiência"],["Produção de Vídeo e Conteúdo","Eventos e Experiência"],["Ativações e Tecnologia Interativa","Eventos e Experiência"],["Credenciamento e Controle de Acesso","Eventos e Experiência"],["Staff e Equipes","Eventos e Experiência"],["Artístico e Beleza","Eventos e Experiência"],["Alimentação e Catering","Eventos e Experiência"],["Sistemas e Promoções Comerciais","Tecnologia e Regulatório"],["Seguros","Tecnologia e Regulatório"]];
 const ESPS=["Acrílico","Impressão digital","Displays temporários","Displays permanentes","Marcenaria","Serralheria","MDF / Compensado / OSB","Comunicação Visual","Mobiliário","Cenografia","Stands / eventos","Materiais sustentáveis"];
-const STATUS=["Cadastrado (não homologado)","Em validação","Homologado","Homologado com ressalvas","Suspenso","Inativo"];
+const STATUS=["Cadastrado (não homologado)","Em validação","Homologado","Homologado com ressalvas","Reprovado","Suspenso","Inativo"];
+const FINAIS=["Homologado","Homologado com ressalvas","Reprovado","Suspenso","Inativo"];
 const CAMADAS=["Estimado","Cotado","Apresentado","Aprovado","Contratado","Executado"];
 const UFS=["AC","AL","AM","AP","BA","CE","DF","ES","GO","MA","MG","MS","MT","PA","PB","PE","PI","PR","RJ","RN","RO","RR","RS","SC","SE","SP","TO"];
 const NIVEIS=["Nível 1 – peças simples e seriadas","Nível 2 – displays e estruturas médias, rollout regional","Nível 3 – cenografia, fachadas, rollout nacional"];
 const CRIT=[["cap","Capacidade técnica"],["qua","Qualidade de acabamento"],["pra","Cumprimento de prazo"],["cus","Competitividade de custo"],["est","Estrutura e escala"],["ate","Atendimento / comunicação"]];
 const DOCTIPOS=["Certidão negativa federal","CRF do FGTS","Certidão trabalhista (CNDT)","Certidão estadual / municipal","Alvará de funcionamento","AVCB (bombeiros)","Seguro de responsabilidade civil","Seguro de carga","Certificados NR-35","Certificados NR-10","Registro CREA / CAU","Contrato assinado","NDA assinado","Outro"];
-const PAPEL_NOME={admin:'Administrador',materiais:'Materiais',produtor:'Produtor',leitura:'Leitura'};
+const PAPEL_NOME={admin:'Administrador',materiais:'Materiais',pre_producao:'Pré-produção',financeiro:'Financeiro',produtor:'Produtor',leitura:'Leitura'};
 
 const S={F:new Map(),Q:[],K:[],A:[],D:[],cfg:{pesos:{cap:.2,qua:.25,pra:.2,cus:.15,est:.1,ate:.1},cortes:{A:8,B:6}},ready:false};
 let EU=null; // {id,email,nome,papel,trocar_senha}
-const pode=(...p)=>!!EU&&p.includes(EU.papel);
+// Pré-produção tem as permissões de Materiais, menos a aprovação final da homologação.
+const temP=(lista,papel=EU?.papel)=>!!papel&&(lista.includes(papel)||(papel==='pre_producao'&&lista.includes('materiais')));
+const pode=(...p)=>temP(p);
+const APROVA=()=>!!EU&&['admin','materiais'].includes(EU.papel);
+const FIN=()=>!!EU&&['admin','financeiro'].includes(EU.papel);
 const ESCREVE=()=>pode('admin','materiais');
 
 /* ---------- regras ---------- */
@@ -48,6 +53,9 @@ async function carregar(){
   const [f,cfg]=await Promise.all([q('fornecedores'),q('config')]);
   S.F=new Map(f.map(r=>[r.id,deForn(r)]));
   const h=cfg.find(c=>c.chave==='homologacao');if(h)S.cfg=h.valor;
+  if(pode('admin','materiais','financeiro')){S.C=(await q('convites')).sort((a,b)=>String(b.criado_em).localeCompare(String(a.criado_em)))}
+  if(FIN()){S.B=new Map((await q('dados_bancarios')).map(r=>[r.fornecedor_id,r]))}
+  if(pode('financeiro')&&!pode('produtor')){const d=await q('documentos');S.D=d.map(r=>({...r.dados,validade:r.validade,_id:r.id,fornecedorId:r.fornecedor_id,criadoEm:r.criado_em}))}
   if(pode('admin','materiais','produtor')){const[a,d]=await Promise.all([q('avaliacoes'),q('documentos')]);S.A=a.map(r=>({...r.dados,_id:r.id,fornecedorId:r.fornecedor_id,criadoEm:r.criado_em}));S.D=d.map(r=>({...r.dados,validade:r.validade,_id:r.id,fornecedorId:r.fornecedor_id,criadoEm:r.criado_em}))}
   if(ESCREVE()){const[c,k,pj]=await Promise.all([q('cotacoes'),q('conhecimento','id,dados,fornecedores,criado_em'),q('projetos').catch(()=>[])]);S.P=pj.map(r=>({...r,criadoEm:r.criado_em})).sort((a,b)=>String(b.dados?.dataApresentacao||b.criado_em).localeCompare(String(a.dados?.dataApresentacao||a.criado_em)));S.Q=c.map(r=>({...r.dados,_id:r.id,fornecedorId:r.fornecedor_id,criadoEm:r.criado_em})).sort((a,b)=>String(b.criadoEm).localeCompare(String(a.criadoEm)));S.K=k.map(r=>({...r.dados,_id:r.id,fornecedores:r.fornecedores||[],criadoEm:r.criado_em})).sort((a,b)=>String(b.criadoEm).localeCompare(String(a.criadoEm)))}
   S.ready=true;$('#status').textContent=S.F.size?'':'A base de fornecedores está vazia.';render();if(cur&&$('#ov').classList.contains('on')&&$('#mod .tabs'))rFicha();
@@ -57,17 +65,17 @@ async function grava(p,ok){const{error}=await p;if(error){toast('Não foi possí
 async function fn(nomeFn,body){const{data,error}=await sb.functions.invoke(nomeFn,{body});if(error){let m=error.message;try{const j=await error.context.json();m=j.erro||m}catch(_){}throw new Error(m)}if(data?.erro)throw new Error(data.erro);return data}
 
 /* ---------- navegação ---------- */
-const VIEWS=['painel','fornecedores','produto','compras','projetos','briefing','ensinar','cotacoes','usuarios'];
-function permitido(v){const a=document.querySelector(`#nav a[data-v="${v}"]`);return !a?.dataset.p||a.dataset.p.split(' ').includes(EU?.papel)}
+const VIEWS=['painel','fornecedores','homologacao','produto','compras','projetos','briefing','ensinar','cotacoes','usuarios'];
+function permitido(v){const a=document.querySelector(`#nav a[data-v="${v}"]`);return !a?.dataset.p||temP(a.dataset.p.split(' '))}
 function mostra(id){const lg=id==='v-login'||id==='v-senha';$('#telaLogin').hidden=!lg;$('#shell').hidden=lg;for(const s of document.querySelectorAll('.view'))s.classList.toggle('on',s.id===id)}
 function route(){if(!EU||EU.trocar_senha)return;let v=location.hash.slice(1);if(!VIEWS.includes(v)||!permitido(v))v='painel';
   mostra('v-'+v);for(const a of document.querySelectorAll('#nav a'))a.classList.toggle('on',a.dataset.v===v);$('#tituloView').textContent=document.querySelector(`#nav a[data-v="${v}"] span`)?.textContent||'Painel';render()}
 addEventListener('hashchange',route);
-function aplicaPerfil(){for(const e of document.querySelectorAll('[data-p]'))e.hidden=!e.dataset.p.split(' ').includes(EU?.papel)}
+function aplicaPerfil(){for(const e of document.querySelectorAll('[data-p]'))e.hidden=!temP(e.dataset.p.split(' '))}
 
 /* ---------- render ---------- */
 function render(){if(!S.ready||!EU)return;const v=location.hash.slice(1)||'painel';
-  if(v==='painel')rPainel();else if(v==='fornecedores')rLista();else if(v==='cotacoes'&&ESCREVE())rCot();else if(v==='ensinar'&&ESCREVE())rK();else if(v==='usuarios'&&pode('admin'))rUsers();else if(v==='produto')rProduto();else if(v==='compras'&&ESCREVE())rCompras();else if(v==='projetos'&&ESCREVE())rProjetos()}
+  if(v==='painel')rPainel();else if(v==='fornecedores')rLista();else if(v==='cotacoes'&&ESCREVE())rCot();else if(v==='ensinar'&&ESCREVE())rK();else if(v==='usuarios'&&pode('admin'))rUsers();else if(v==='produto')rProduto();else if(v==='compras'&&ESCREVE())rCompras();else if(v==='projetos'&&ESCREVE())rProjetos();else if(v==='homologacao'&&pode('admin','materiais','financeiro'))rHom()}
 function bars(pairs,max){max=max||Math.max(1,...pairs.map(p=>p[1]));return pairs.map(([k,n])=>`<div class="bar"><span title="${esc(k)}">${esc(k)}</span><i style="width:${Math.max(2,n/max*100)}%"></i><em>${n}</em></div>`).join('')}
 function fillSelects(){const o=(v,t)=>`<option value="${esc(v)}">${esc(t)}</option>`;
   const catOpts=o('','Todas as categorias')+o('__sem','Sem categoria')+[...new Set(CATS.map(c=>c[1]))].map(a=>`<optgroup label="${esc(a)}">${CATS.filter(c=>c[1]===a).map(c=>o(c[0],c[0])).join('')}</optgroup>`).join('');$('#fcat').innerHTML=catOpts;$('#dCat').innerHTML=catOpts;$('#dUf').innerHTML=o('','Todos os estados')+UFS.map(u=>o(u,u)).join('');$('#dSt').innerHTML=o('','Todos os status')+STATUS.map(x=>o(x,x)).join('');
@@ -91,12 +99,12 @@ function kv(p){return `<dl class="kv">${p.filter(x=>x[1]!==''&&x[1]!=null).map((
 function rFicha(){
   const f=S.F.get(cur);if(!f)return closeOv();const h=f.homologacao||{};
   const T=[['resumo','Resumo'],['cap','Capacidade'],['eq','Equipamentos'],['hom','Homologação']];
-  if(pode('admin','materiais','produtor'))T.push(['docs','Documentos'],['aval','Avaliações']);if(ESCREVE())T.push(['cot','Cotações'],['hist','Histórico']);
+  if(pode('admin','materiais','produtor','financeiro'))T.push(['docs','Documentos']);if(pode('admin','materiais','produtor'))T.push(['aval','Avaliações']);if(FIN())T.push(['pag','Pagamento']);if(ESCREVE())T.push(['cot','Cotações'],['hist','Histórico']);
   if(!T.some(t=>t[0]===curTab))curTab='resumo';let body='';
   if(curTab==='resumo')body=kv([['Razão social',f.razao],['CNPJ',(f.cnpj||'')+(f.cnpjValido===false?' (a confirmar)':'')],['Categorias',(f.categorias||[]).join(', ')],['Especialidades',(f.especialidades||[]).join(', ')],['Serviços',(f.servicos||[]).join(', ')],['Endereço',f.endereco],['Cidade / UF',[f.cidade,f.uf].filter(Boolean).join(' / ')],['Contato',f.contato],['Telefone',f.telefone],['E-mail',f.email],['Atende nacional',f.nacional],['UFs diretas',f.ufsDiretas],['UFs via parceiros',f.ufsParceiros],['Equipe própria de instalação',f.equipeInstalacao],['Aceita visita técnica',f.aceitaVT],['Já atendeu o Grupo 4ZERO4',f.jaAtendeu4zero4],['Ano de fundação',f.anoFundacao],['Colaboradores',f.colaboradores],['Regime tributário',f.regime],['Pagamento',[f.formaPagamento,f.prazoPagamento].filter(Boolean).join(' · ')],['Contrato',f.contrato],['Garantia',[f.garantia,f.tempoGarantia].filter(Boolean).join(' · ')],['Controle de qualidade',f.controleQualidade],['Principais clientes',f.clientes],['Diferencial declarado',f.diferencial],['Observações',f.obs],['Origem do cadastro',f.origem]])+(ESCREVE()?`<div class="row" style="margin-top:14px"><button class="btn sec" data-act="edit">Editar cadastro</button></div>`:'');
   else if(curTab==='cap')body=`<p class="note">Autodeclarado pelo fornecedor no Forms. Validar na visita técnica.</p>`+kv(Object.entries(f.capacidade||{}));
   else if(curTab==='eq')body=`<p class="note">Autodeclarado pelo fornecedor no Forms.</p>`+kv(Object.entries(f.equipamentos||{}));
-  else if(curTab==='hom')body=homForm(f);else if(curTab==='docs')body=docsTab(f);else if(curTab==='aval')body=avalTab(f);
+  else if(curTab==='hom')body=homChecklist(f)+(pode('admin','materiais')?'<h3 style="margin:22px 0 8px">Avaliação técnica</h3>'+homForm(f):'');else if(curTab==='pag')body=pagTab(f);else if(curTab==='docs')body=docsTab(f);else if(curTab==='aval')body=avalTab(f);
   else if(curTab==='cot'){const q=S.Q.filter(x=>x.fornecedorId===f.id);body=q.length?cotTable(q):'<div class="empty">Nenhuma cotação registrada para este fornecedor.</div>'}
   else{const k=S.K.filter(x=>(x.fornecedores||[]).includes(f.id));body=k.length?k.map(kItem).join(''):'<div class="empty">Nada na base de ensino ligado a este fornecedor.</div>'}
   $('#mod').innerHTML=`<div class="mhead"><div><h2>${esc(f.nome)}</h2><div style="opacity:.85;font-size:13px;margin-top:4px">${esc(f.id)} · ${esc([f.cidade,f.uf].filter(Boolean).join(' / '))} · ${esc(h.status||STATUS[0])}${h.classe?` · Classe ${esc(h.classe)} (${esc(h.nota)})`:''}</div></div><button class="x" aria-label="Fechar">✕</button></div>
@@ -106,7 +114,7 @@ function homForm(f){const h=f.homologacao||{},n=h.notas||{},dis=ESCREVE()?'':'di
   <div class="crit">${CRIT.map(([k,t])=>`<label class="f">${esc(t)}<input type="number" min="0" max="10" step="1" id="h_${k}" value="${esc(n[k]??'')}" ${dis}></label>`).join('')}</div>
   <div class="row" style="margin:14px 0;gap:18px"><div><div class="note">Nota ponderada</div><div class="big" id="hNota">${esc(h.nota??'—')}</div></div><div><div class="note">Classe</div><div class="big" id="hCls">${esc(h.classe||'—')}</div></div></div>
   <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">
-   <label class="f">Status<select id="h_st" ${dis}>${STATUS.map(s=>`<option ${s===(h.status||STATUS[0])?'selected':''}>${esc(s)}</option>`).join('')}</select></label>
+   <label class="f">Status<select id="h_st" ${dis}>${STATUS.filter(s=>APROVA()||!FINAIS.includes(s)||s===h.status).map(s=>`<option ${s===(h.status||STATUS[0])?'selected':''}>${esc(s)}</option>`).join('')}</select></label>
    <label class="f">Nível autorizado<select id="h_nv" ${dis}><option value="">—</option>${NIVEIS.map(s=>`<option ${s===h.nivel?'selected':''}>${esc(s)}</option>`).join('')}</select></label>
    <label class="f">Data da visita técnica<input type="date" id="h_dt" value="${esc(h.dataVT||'')}" ${dis}></label>
    <label class="f">Responsável SEA<input type="text" id="h_rs" value="${esc(h.responsavel||'')}" ${dis}></label>
@@ -117,7 +125,7 @@ function readHom(){const notas={};for(const[k]of CRIT){const v=$('#h_'+k).value;
   const h={notas,status:$('#h_st').value,nivel:$('#h_nv').value,dataVT:$('#h_dt').value,responsavel:$('#h_rs').value.trim(),validade:$('#h_val').value,obs:$('#h_obs').value.trim()};h.nota=nota(h);h.classe=classe(h.nota);return h}
 function rmBtn(t,id){return ESCREVE()?`<button class="btn min" data-rm="${esc(t)}:${esc(id)}" style="min-height:34px;padding:4px 10px">${armed===t+':'+id?'Confirmar remoção':'Remover'}</button>`:''}
 function docsTab(f){const d=S.D.filter(x=>x.fornecedorId===f.id).sort((a,b)=>String(a.validade||'9').localeCompare(String(b.validade||'9')));
-  const list=d.length?`<div class="scroll"><table class="stack"><thead><tr><th>Documento</th><th>Número</th><th>Situação</th><th>Arquivo</th><th></th></tr></thead><tbody>${d.map(x=>{const[s,c]=docSt(x);return `<tr><td><b>${esc(x.tipo)}</b>${x.obs?`<div class="meta">${esc(x.obs)}</div>`:''}</td><td>${esc(x.numero||'')}</td><td><span class="st ${c}">${esc(s)}</span></td><td>${/^https:\/\//.test(x.link||'')?`<a href="${esc(x.link)}" target="_blank" rel="noopener">abrir</a>`:''}</td><td>${rmBtn('documentos',x._id)}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Nenhum documento registrado.</div>';
+  const list=d.length?`<div class="scroll"><table class="stack"><thead><tr><th>Documento</th><th>Número</th><th>Situação</th><th>Arquivo</th><th></th></tr></thead><tbody>${d.map(x=>{const[s,c]=docSt(x);return `<tr><td><b>${esc(x.tipo)}</b>${x.obs?`<div class="meta">${esc(x.obs)}</div>`:''}</td><td>${esc(x.numero||'')}</td><td><span class="st ${c}">${esc(s)}</span></td><td>${x.arquivo?`<button class="btn min" data-abrir="arquivos|${esc(x.arquivo)}" style="min-height:34px;padding:4px 10px">abrir</button>`:/^https:\/\//.test(x.link||'')?`<a href="${esc(x.link)}" target="_blank" rel="noopener">abrir</a>`:''}</td><td>${rmBtn('documentos',x._id)}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Nenhum documento registrado.</div>';
   return list+(ESCREVE()?`<h3 style="margin:18px 0 8px">Registrar documento</h3><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px"><label class="f">Tipo<select id="d_tipo">${DOCTIPOS.map(t=>`<option>${esc(t)}</option>`).join('')}</select></label><label class="f">Número / identificação<input type="text" id="d_num"></label><label class="f">Validade<input type="date" id="d_val"></label><label class="f">Link do arquivo (SharePoint)<input type="text" id="d_link" placeholder="https://…"></label></div><label class="f" style="margin-top:10px">Observação<input type="text" id="d_obs"></label><div class="row" style="margin-top:10px"><button class="btn" data-act="saveDoc">Salvar documento</button></div>`:'')}
 function avalTab(f){const a=S.A.filter(x=>x.fornecedorId===f.id).sort((x,y)=>String(y.data).localeCompare(String(x.data))),p=perf(f.id);
   const head=p?`<div class="grid g4" style="margin-bottom:14px"><div class="panel kpi"><b>${p.n}</b><span>jobs avaliados</span></div><div class="panel kpi"><b>${p.prazo}%</b><span>no prazo</span></div><div class="panel kpi"><b>${p.retrab}%</b><span>com retrabalho</span></div>${p.nota!=null?`<div class="panel kpi"><b>${p.nota}</b><span>nota média</span></div>`:''}</div>`:'';
@@ -127,7 +135,8 @@ $('#mod').addEventListener('input',e=>{if(e.target.id?.startsWith('h_')){const h
 $('#mod').addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;
   if(t.classList.contains('x'))return closeOv();if(t.dataset.tab){curTab=t.dataset.tab;armed=null;return rFicha()}
   if(t.dataset.act==='edit')return editF(cur);if(t.dataset.act==='saveF')return saveF(t.dataset.id);if(t.dataset.act==='saveQ')return saveQ();
-  if(t.dataset.act==='saveHom'){const h=readHom();h.atualizadoEm=today();t.disabled=true;await grava(sb.from('fornecedores').update({homologacao:h}).eq('id',cur),'Homologação salva.');return}
+  if(t.dataset.act==='saveHom'){const h={...(S.F.get(cur).homologacao||{}),...readHom()};h.atualizadoEm=today();t.disabled=true;await grava(sb.from('fornecedores').update({homologacao:h}).eq('id',cur),'Homologação salva.');return}
+  if(t.dataset.etapa)return marcaEtapa(t);if(t.dataset.final)return aprovar(t.dataset.final,t);if(t.dataset.banco)return conferirBanco(t.dataset.banco,t);if(t.dataset.abrir)return abrirArq(t.dataset.abrir);
   if(t.dataset.rm){if(armed!==t.dataset.rm){armed=t.dataset.rm;return rFicha()}armed=null;const[tb,id]=t.dataset.rm.split(':');await grava(sb.from(tb).delete().eq('id',id),'Removido.');return}
   if(t.dataset.act==='saveDoc'){const link=$('#d_link').value.trim();if(link&&!/^https:\/\//.test(link))return toast('O link precisa começar com https://');if(!$('#d_val').value&&!confirmNoVal){confirmNoVal=true;return toast('Sem validade? Clique em salvar de novo para confirmar.')}confirmNoVal=false;t.disabled=true;
     await grava(sb.from('documentos').insert({fornecedor_id:cur,validade:$('#d_val').value||null,dados:{tipo:$('#d_tipo').value,numero:$('#d_num').value.trim(),link,obs:$('#d_obs').value.trim()}}),'Documento registrado.');return}

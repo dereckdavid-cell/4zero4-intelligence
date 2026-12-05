@@ -4,7 +4,7 @@ R=pathlib.Path(__file__).resolve().parent.parent
 URL='https://okzdxocxhfzhjodyprfc.supabase.co'
 KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9remR4b2N4aGZ6aGpvZHlwcmZjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODYxNDE3MzYsImV4cCI6MjEwMTcxNzczNn0.qGX25CsHRW3ptOruP19Tg0AGBkAwf0beJlJVzLKIN38'
 css=(R/'src/_css2.css').read_text();body=(R/'src/_body2.html').read_text()
-js=(R/'src/_app2.js').read_text().replace('__SUPA_URL__',URL).replace('__SUPA_KEY__',KEY)
+js=(R/'src/_app2.js').read_text().replace('/* ---------- usuários ---------- */',(R/'src/_hom2.js').read_text()+'\n/* ---------- usuários ---------- */',1).replace('__SUPA_URL__',URL).replace('__SUPA_KEY__',KEY)
 html=f'''<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -36,3 +36,7 @@ css1=(R/'src/_css.css').read_text();body1=(R/'src/_body.html').read_text()
 js1=(R/'src/_app.js').read_text().replace('__SUPA_URL__',URL).replace('__SUPA_KEY__',KEY)
 html1=html.replace(css,css1+"\n.view{display:none}.view.on{display:block}").replace(body,body1).replace(js,js1).replace('<title>Fornecedores · Materiais SEA</title>','<title>Materiais · Fornecedores</title>')
 (R/'index.html').write_text(html1)
+
+# portal do fornecedor (cadastro.html)
+cad=(R/'src/_cadastro.html').read_text().replace('__SUPA_URL__',URL).replace('__SUPA_KEY__',KEY)
+(R/'cadastro.html').write_text(cad)
