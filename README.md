@@ -63,7 +63,7 @@ Acompanhamento de ações em PDV, no mesmo Supabase e com os mesmos usuários.
 
 Acesso ao módulo por nível em `campo_acessos`: **gestor** (admin entra automático), **operador** (diárias, convites, aprovação de promotores, lançamentos), **financeiro** (notas fiscais e pagamentos; perfil "financeiro" do sistema entra automático) e **leitura**. Sem nível, o usuário não entra no Campo.
 
-Cadastro do promotor: nome completo, data de nascimento (18+), WhatsApp e e-mail; CNPJ/MEI opcional. Sem CPF e sem documentos.
+Cadastro do promotor: nome completo, CPF, data de nascimento (18+), WhatsApp, e-mail e documento com foto (RG ou CNH: frente obrigatória, verso opcional); CNPJ/MEI opcional. O documento fica no bucket privado `campo` (pasta promotores/) e é conferido na ficha do promotor (OK ou Recusar).
 
 Financeiro: ao fim da ação, `campo_gerar_nf` cria uma solicitação de nota por promotor (diárias realizadas × valor da diária) com período de emissão. O promotor envia a nota (PDF) pelo próprio link; o financeiro aprova, recusa com motivo ou marca como paga. Previsão de pagamento pela data de emissão: 1–7 → dia 21, 8–14 → dia 28, 15–20 → dia 14 do mês seguinte.
 

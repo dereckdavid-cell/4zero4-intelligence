@@ -54,8 +54,13 @@ async function cadastro(token) {
   if (r.enviado) { sub.textContent = "Cadastro"; app.innerHTML = `<div class="box"><h2>Cadastro já enviado</h2><p>Obrigado, ${esc(r.nome)}! A equipe da SEA está conferindo. Quando for aprovado, você recebe o link das suas ações.</p></div>`; return; }
   const d = Object.assign({ nome: r.nome || "", whatsapp: r.whatsapp || "", email: r.email || "", praca_id: r.praca_id || "", dias: ["Qui", "Sex", "Sáb"], turnos: ["Noite"], camiseta: "M", aceites: {} }, r.rascunho || {});
   let etapa = Math.min(Number(r.etapa) || 0, 3);
+  const docs = {};   // fotos do documento ficam só neste aparelho até o envio
+  const cpfFmt = (v) => String(v || "").replace(/\D/g, "").slice(0, 11).replace(/^(\d{3})(\d{3})(\d{3})(\d{0,2}).*/, (m, a, b, c, e) => `${a}.${b}.${c}${e ? "-" + e : ""}`);
+  const cpfOk = (v) => { const c = String(v || "").replace(/\D/g, ""); if (c.length !== 11 || /^(\d)\1+$/.test(c)) return false;
+    const dv = (n) => { let t = 0; for (let i = 0; i < n; i++) t += Number(c[i]) * (n + 1 - i); const x = (t * 10) % 11; return x === 10 ? 0 : x; };
+    return dv(9) === Number(c[9]) && dv(10) === Number(c[10]); };
   const NOMES = ["Convite", "Seus dados", "Disponibilidade", "Briefing e termos"];
-  const salvar = () => C.fn("campo-cadastro-promotor", { acao: "salvar", token, etapa, rascunho: d });
+  const salvar = () => { const { cpf, ...resto } = d; return C.fn("campo-cadastro-promotor", { acao: "salvar", token, etapa, rascunho: resto }); };
   const ler = () => app.querySelectorAll("[data-k]").forEach((el) => { d[el.dataset.k] = el.value; });
 
   function tela() {
@@ -73,13 +78,17 @@ async function cadastro(token) {
     if (etapa === 1) app.innerHTML = `
       <h1>Seus dados</h1>
       <label class="f">Nome completo *<input data-k="nome" value="${esc(d.nome)}" autocomplete="name"></label>
+      <label class="f">CPF *<input data-k="cpf" id="cpf" value="${esc(cpfFmt(d.cpf))}" inputmode="numeric" placeholder="000.000.000-00"></label>
       <label class="f">Data de nascimento *<input data-k="nascimento" type="date" value="${esc(d.nascimento || "")}" max="${new Date(Date.now() - 18 * 365.25 * 864e5).toLocaleDateString("sv-SE")}"></label>
       <label class="f">WhatsApp *<input data-k="whatsapp" value="${esc(d.whatsapp)}" inputmode="tel" placeholder="(11) 90000-0000"></label>
       <label class="f">E-mail *<input data-k="email" value="${esc(d.email)}" type="email" autocomplete="email"></label>
       <div class="grid2"><label class="f">Cidade / bairro<input data-k="cidade" value="${esc(d.cidade || "")}"></label>
       <label class="f">Camiseta<select data-k="camiseta">${["P", "M", "G", "GG", "XG"].map((t) => `<option ${d.camiseta === t ? "selected" : ""}>${t}</option>`).join("")}</select></label></div>
       <label class="f">CNPJ / MEI (opcional)<input data-k="cnpj" value="${esc(d.cnpj || "")}" inputmode="numeric" placeholder="Se tiver. Será pedido para emitir a nota fiscal"></label>
-      <p class="muted">* obrigatório. Ação com bebida alcoólica: só maiores de 18 anos.</p>
+      <div class="f" style="font-size:13px;font-weight:600">Documento com foto (RG ou CNH)</div>
+      <label class="doc ${docs.doc_frente ? "ok" : ""}" id="ldf"><span>Frente *</span><span id="sdf">${docs.doc_frente ? "✓ " + esc(docs.doc_frente.nome || "Anexado") : "+ Foto ou PDF"}</span><input type="file" accept="image/*,application/pdf" id="fdf"></label>
+      <label class="doc ${docs.doc_verso ? "ok" : ""}" id="ldv"><span>Verso (opcional)</span><span id="sdv">${docs.doc_verso ? "✓ " + esc(docs.doc_verso.nome || "Anexado") : "+ Foto ou PDF"}</span><input type="file" accept="image/*,application/pdf" id="fdv"></label>
+      <p class="muted">* obrigatório. Ação com bebida alcoólica: só maiores de 18 anos. O documento serve só para conferir sua identidade e idade.</p>
       <button class="btn big" id="ir">Continuar</button>`;
     if (etapa === 2) app.innerHTML = `
       <h1>Disponibilidade</h1>
@@ -90,7 +99,7 @@ async function cadastro(token) {
       <label class="f">Praça de atuação<select data-k="praca_id">${r.pracas.map((p) => `<option value="${p.id}" ${String(d.praca_id) === String(p.id) ? "selected" : ""}>${esc(p.nome)}</option>`).join("")}</select></label>
       <button class="btn big" id="ir">Continuar</button>`;
     if (etapa === 3) {
-      const T = [["briefing", "Li e entendi a mecânica da ação"], ["imagem", "Autorizo o uso da minha imagem nas fotos da ação"], ["lgpd", "Concordo com o uso dos meus dados de contato pela SEA, só para esta finalidade (LGPD)"], ["conduta", "Aceito o código de conduta: não oferecer bebida a menores de 18 anos e seguir as regras do PDV"]];
+      const T = [["briefing", "Li e entendi a mecânica da ação"], ["imagem", "Autorizo o uso da minha imagem nas fotos da ação"], ["lgpd", "Concordo com o uso dos meus dados pessoais e do meu documento pela SEA, só para cadastro e gestão das ações (LGPD)"], ["conduta", "Aceito o código de conduta: não oferecer bebida a menores de 18 anos e seguir as regras do PDV"]];
       app.innerHTML = `<h1>Briefing e termos</h1>
         <div class="tot" style="display:block;line-height:1.6"><b style="color:#F2D27A">Mecânica da ação</b><br>${esc(r.job?.mecanica || "Será apresentada pela equipe SEA.")}</div>
         ${T.map(([k, l]) => `<label class="chk"><input type="checkbox" data-ac="${k}" ${d.aceites[k] ? "checked" : ""}><span>${l}</span></label>`).join("")}
@@ -105,6 +114,17 @@ async function cadastro(token) {
     }
     app.querySelectorAll("[data-dia]").forEach((b) => b.onclick = () => { const x = b.dataset.dia; d.dias = d.dias.includes(x) ? d.dias.filter((y) => y !== x) : [...d.dias, x]; ler(); tela(); });
     app.querySelectorAll("[data-tur]").forEach((b) => b.onclick = () => { const x = b.dataset.tur; d.turnos = d.turnos.includes(x) ? d.turnos.filter((y) => y !== x) : [...d.turnos, x]; ler(); tela(); });
+    if ($("#cpf")) $("#cpf").oninput = (e) => { e.target.value = cpfFmt(e.target.value); };
+    [["fdf", "doc_frente", "ldf", "sdf"], ["fdv", "doc_verso", "ldv", "sdv"]].forEach(([inp, k, lb, sp]) => {
+      if (!$("#" + inp)) return;
+      $("#" + inp).onchange = async (e) => {
+        const f = e.target.files[0]; if (!f) return;
+        if (f.size > 15e6) return toast("Arquivo muito grande. Envie uma foto ou um PDF menor.", true);
+        $("#" + sp).textContent = "Lendo…";
+        try { docs[k] = await C.arquivo(f, 1800); } catch { $("#" + sp).textContent = "+ Foto ou PDF"; return toast("Não consegui ler esse arquivo. Tente outra foto.", true); }
+        $("#" + lb).classList.add("ok"); $("#" + sp).textContent = "✓ " + f.name;
+      };
+    });
     $("#ir").onclick = avancar;
     window.scrollTo(0, 0);
   }
@@ -113,6 +133,7 @@ async function cadastro(token) {
     ler();
     if (etapa === 1) {
       if (String(d.nome || "").trim().split(/\s+/).length < 2) return toast("Preencha o nome completo (nome e sobrenome).", true);
+      if (!cpfOk(d.cpf)) return toast("CPF inválido. Confira os 11 números.", true);
       if (!d.nascimento) return toast("Informe a data de nascimento.", true);
       const id = idade(d.nascimento);
       if (!(id >= 18 && id < 100)) return toast(`Pela data informada (${C.data(d.nascimento)}), a idade fica ${Math.max(0, Math.floor(id))} anos. Confira a data: o cadastro é só para maiores de 18 anos.`, true);
@@ -120,17 +141,20 @@ async function cadastro(token) {
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(d.email || "").trim())) return toast("Informe um e-mail válido.", true);
       const cn = String(d.cnpj || "").replace(/\D/g, "");
       if (cn && cn.length !== 14) return toast("O CNPJ tem 14 números. Confira ou deixe em branco.", true);
+      if (!docs.doc_frente) return toast("Anexe a foto do documento (RG ou CNH), pelo menos a frente.", true);
     }
+    if (etapa === 3 && (!cpfOk(d.cpf) || !docs.doc_frente)) { etapa = 1; tela(); return toast("Confira o CPF e anexe o documento de novo antes de enviar.", true); }
     if (etapa < 3) { etapa++; salvar(); return tela(); }
     const btn = $("#ir"); btn.disabled = true; btn.textContent = "Enviando…";
-    const res = await C.fn("campo-cadastro-promotor", { acao: "enviar", token, dados: { ...d, disponibilidade: { dias: d.dias, turnos: d.turnos } } });
+    const res = await C.fn("campo-cadastro-promotor", { acao: "enviar", token, dados: { ...d, disponibilidade: { dias: d.dias, turnos: d.turnos } },
+      arquivos: Object.entries(docs).map(([campo, a]) => ({ campo, ...a })) });
     if (res.erro) {
       btn.disabled = false; btn.textContent = "Enviar cadastro"; toast(res.erro, true);
-      if (/nome|nascimento|18 anos|WhatsApp|e-mail|CNPJ/i.test(res.erro)) { etapa = 1; tela(); }
+      if (/nome|CPF|documento|nascimento|18 anos|WhatsApp|e-mail|CNPJ|arquivo/i.test(res.erro)) { etapa = 1; tela(); }
       return;
     }
     setDots(3, 3); sub.textContent = "Concluído";
-    app.innerHTML = `<h1>Cadastro enviado!</h1><div class="box">✓ Seus dados<br>✓ Disponibilidade<br>✓ Briefing e termos aceitos</div>
+    app.innerHTML = `<h1>Cadastro enviado!</h1><div class="box">✓ Seus dados e documento<br>✓ Disponibilidade<br>✓ Briefing e termos aceitos</div>
       <p>A equipe da SEA vai conferir. Quando for aprovado, você recebe pelo WhatsApp o link com as suas ações.</p>`;
   }
   tela();
