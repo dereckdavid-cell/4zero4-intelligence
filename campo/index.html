@@ -59,7 +59,7 @@ $("#dlg").onclick = (e) => { if (e.target.id === "dlg") fechar(); };
 const copiar = async (t) => { try { await navigator.clipboard.writeText(t); toast("Link copiado"); } catch { prompt("Copie o link:", t); } };
 const zap = (tel, msg) => `https://wa.me/55${String(tel || "").replace(/\D/g, "").replace(/^55/, "")}?text=${encodeURIComponent(msg)}`;
 const CHIP = { "Realizada": "ok", "Em andamento": "warn", "Agendada": "", "Bar fechado": "bad", "Sem produto": "bad", "Remarcada": "warn", "Cancelada": "",
-  "Aprovado": "ok", "Em análise": "warn", "Solicitada": "warn", "NF enviada": "warn", "Aprovada": "ok", "Recusada": "bad", "Paga": "ok", "Cancelada": "", "Cadastro em análise": "warn", "Sem diária": "", "Em ação": "warn", "Aguardando solicitação de NF": "bad", "NF solicitada": "bad", "NF em conferência": "warn", "Concluído": "ok", "Finalizado sem diária realizada": "", "Convite enviado": "", "Documento pendente": "bad", "Reprovado": "bad", "Inativo": "", "Criado": "", "Preenchendo": "warn", "Enviado": "ok", "Cancelado": "" };
+  "Aprovado": "ok", "Em análise": "warn", "Solicitada": "warn", "NF enviada": "warn", "Aprovada": "ok", "Recusada": "bad", "Paga": "ok", "Cancelada": "", "Cadastro em análise": "warn", "Sem diária": "", "Em ação": "warn", "Aguardando solicitação de NF": "bad", "NF solicitada": "bad", "NF em conferência": "warn", "Concluído": "ok", "Finalizado sem diária realizada": "", "Convite enviado": "", "Documento pendente": "bad", "Reprovado": "bad", "Inativo": "", "Criado": "", "Preenchendo": "warn", "Enviado": "ok", "Cancelado": "", "OK": "ok", "A conferir": "warn", "Recusado": "bad" };
 const brl = (v) => "R$ " + Number(v || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const dec = (v) => { let x = String(v ?? "").trim().replace(/[R$\s]/g, ""); if (x.includes(",")) x = x.replace(/\./g, "").replace(",", "."); return x === "" || isNaN(Number(x)) ? null : Number(x); };
 const chip = (t) => `<span class="chip ${CHIP[t] ?? ""}">${esc(t)}</span>`;
@@ -344,10 +344,12 @@ async function promotores() {
 
 async function abrirPromotor(p) {
   const ed = pode("gestor", "operador");
-  const [{ data: ds }, { data: nfs }] = await Promise.all([
+  const [{ data: ds }, { data: nfs }, { data: docs }] = await Promise.all([
     sb.from("campo_v_diarias").select("codigo,pdv,data,status").eq("promotor_id", p.id).order("data"),
     sb.from("campo_v_nf").select("job_nome,valor,status,emitir_ate").eq("promotor_id", p.id).order("criado_em", { ascending: false }),
+    sb.from("campo_documentos").select("id,tipo,arquivo,situacao,criado_em").eq("promotor_id", p.id).order("criado_em", { ascending: false }),
   ]);
+  const cpfF = p.cpf_num ? p.cpf_num.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4") : "não informado";
   const anos = p.nascimento ? Math.floor((Date.now() - new Date(p.nascimento + "T12:00:00")) / (365.25 * 864e5)) : null;
   const cnpjF = p.cnpj_num ? p.cnpj_num.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5") : "não informado";
   const link = `${BASE}promotor.html?t=${p.acesso_token}`;
@@ -357,9 +359,13 @@ async function abrirPromotor(p) {
     <div class="box card"><div class="bd" style="display:grid;gap:4px">
       <span>WhatsApp: ${esc(p.whatsapp || "—")} · E-mail: ${esc(p.email || "—")}</span>
       <span>Nascimento: ${C.data(p.nascimento)}${anos != null ? ` (${anos} anos)` : ""} · Camiseta: ${esc(p.camiseta || "—")}</span>
-      <span>CNPJ / MEI: ${esc(cnpjF)}</span>
+      <span>CPF: ${esc(cpfF)} · CNPJ / MEI: ${esc(cnpjF)}</span>
       <span>Cidade: ${esc(p.cidade || "—")} · Praça: ${esc(p.campo_pracas?.nome || "—")}</span>
       <span class="muted">Termos aceitos em ${p.aceites?.lgpd ? new Date(p.aceites.lgpd).toLocaleString("pt-BR") : "—"}</span></div></div>
+    <div class="card"><div class="hd"><h2>Documento com foto</h2><small>${(docs || []).length}</small></div><div class="bd" style="display:grid;gap:8px">
+      ${(docs || []).map((x) => `<div class="row" style="justify-content:space-between"><span>${esc(x.tipo)} ${chip(x.situacao)}</span><span class="row">
+        <button class="btn min" data-dv="${esc(x.arquivo)}">Ver</button>${ed ? `<button class="btn min" data-ds="${x.id}" data-sv="OK">OK</button><button class="btn min" data-ds="${x.id}" data-sv="Recusado">Recusar</button>` : ""}</span></div>`).join("")
+        || '<span class="muted">Nenhum documento enviado.</span>'}</div></div>
     ${ed ? `<div class="row">${["Aprovado", "Reprovado", "Inativo"].map((s) => `<button class="btn ${s === "Aprovado" ? "red" : "sec"}" data-st="${s}">${s === "Aprovado" ? "Aprovar" : s}</button>`).join("")}</div>` : ""}
     ${p.status === "Aprovado" ? `<div class="card"><div class="hd"><h2>Link pessoal do app</h2></div><div class="bd row">
       <a class="btn" target="_blank" rel="noopener" href="${zap(p.whatsapp, `Olá, ${p.nome.split(" ")[0]}! Seu cadastro na SEA foi aprovado. Este é o seu link para ver suas ações, fazer check-in e lançar as vendas: ${link}`)}">Enviar por WhatsApp</a>
@@ -371,6 +377,17 @@ async function abrirPromotor(p) {
     const st = b.dataset.st;
     const row = st === "Aprovado" ? { status: st, aprovado_por: S.eu.id, aprovado_em: new Date().toISOString() } : { status: st };
     if (ok(await sb.from("campo_promotores").update(row).eq("id", p.id), `Promotor: ${st}`)) { fechar(); promotores(); }
+  });
+  $("#dlgc").querySelectorAll("[data-dv]").forEach((b) => b.onclick = async () => {
+    const w = window.open("", "_blank");
+    const { data } = await sb.storage.from("campo").createSignedUrl(b.dataset.dv, 600);
+    if (data?.signedUrl && w) w.location = data.signedUrl; else { w?.close(); toast("Não foi possível abrir o documento.", true); }
+  });
+  $("#dlgc").querySelectorAll("[data-ds]").forEach((b) => b.onclick = async () => {
+    const sv = b.dataset.sv;
+    if (!ok(await sb.from("campo_documentos").update({ situacao: sv }).eq("id", b.dataset.ds), `Documento: ${sv}`)) return;
+    if (sv === "Recusado" && p.status !== "Aprovado") { await sb.from("campo_promotores").update({ status: "Documento pendente" }).eq("id", p.id); p.status = "Documento pendente"; }
+    abrirPromotor(p);
   });
   if ($("#cpl")) $("#cpl").onclick = () => copiar(link);
   if ($("#novo")) $("#novo").onclick = async () => {
