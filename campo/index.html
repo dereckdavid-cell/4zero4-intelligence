@@ -641,12 +641,13 @@ async function usuarios() {
   const admin = S.eu.papel === "admin";
   $("#main").innerHTML = `
     <div><div class="eyebrow">Administração</div><h1>Usuários e acessos</h1></div>
-    <p class="muted" style="margin:0">Os usuários são os mesmos do Sistema de Fornecedores. Aqui você define o que cada um pode fazer no módulo Campo.
+    <p class="muted" style="margin:0">Os usuários são os mesmos do Sistema de Fornecedores. Aqui você define o que cada um pode fazer no módulo Campo e pode excluir quem não deve mais ter acesso.
       <b>Gestor</b>: tudo, inclusive acessos. <b>Operador</b>: diárias, convites, aprovação de promotores e lançamentos. <b>Financeiro</b>: solicitações e conferência de notas fiscais, pagamentos e consulta de tudo. <b>Leitura</b>: só consulta. Administradores do sistema já são gestores; quem tem perfil "financeiro" no sistema já entra como financeiro.</p>
     ${r.erro ? `<div class="card"><div class="bd">${esc(r.erro)} A lista completa de usuários é só do administrador do sistema.</div></div>` : `
-    <div class="card"><div class="scroll"><table class="stack"><thead><tr><th>Usuário</th><th>Perfil no sistema</th><th>Acesso ao Campo</th></tr></thead><tbody>
+    <div class="card"><div class="scroll"><table class="stack"><thead><tr><th>Usuário</th><th>Perfil no sistema</th><th>Acesso ao Campo</th>${admin ? "<th></th>" : ""}</tr></thead><tbody>
     ${(r.usuarios || []).map((u) => `<tr><td><b>${esc(u.nome || "")}</b><br><span class="muted">${esc(u.email)}</span></td><td>${esc(u.papel)}${u.ativo ? "" : " (inativo)"}</td>
-      <td>${u.papel === "admin" ? '<span class="chip ok">gestor (admin)</span>' : `<select data-u="${u.id}" style="max-width:200px"><option value="">Sem acesso</option>${["gestor", "operador", "financeiro", "leitura"].map((nv) => `<option ${nivel(u.id) === nv ? "selected" : ""}>${nv}</option>`).join("")}</select>`}</td></tr>`).join("")}
+      <td>${u.papel === "admin" ? '<span class="chip ok">gestor (admin)</span>' : `<select data-u="${u.id}" style="max-width:200px"><option value="">Sem acesso</option>${["gestor", "operador", "financeiro", "leitura"].map((nv) => `<option ${nivel(u.id) === nv ? "selected" : ""}>${nv}</option>`).join("")}</select>`}</td>
+      ${admin ? `<td class="n">${u.id === S.eu.id ? '<span class="muted">você</span>' : `<button class="btn min" data-del="${u.id}" data-nm="${esc(u.nome || u.email)}">Excluir</button>`}</td>` : ""}</tr>`).join("")}
     </tbody></table></div></div>
     ${admin ? `<div class="card"><div class="hd"><h2>Novo usuário do time</h2></div><div class="bd grid2">
       <label class="f">Nome<input id="un"></label><label class="f">E-mail<input id="ue" type="email"></label>
@@ -657,6 +658,14 @@ async function usuarios() {
   $("#main").querySelectorAll("[data-u]").forEach((s) => s.onchange = async () => {
     const id = s.dataset.u, nv = s.value;
     ok(nv ? await sb.from("campo_acessos").upsert({ perfil_id: id, nivel: nv }) : await sb.from("campo_acessos").delete().eq("perfil_id", id), "Acesso atualizado");
+  });
+  $("#main").querySelectorAll("[data-del]").forEach((b) => b.onclick = async () => {
+    const nm = b.dataset.nm;
+    if (!confirm(`Excluir o usuário "${nm}"?\n\nEle perde o acesso ao Campo e ao Sistema de Fornecedores e não consegue mais entrar. Não dá para desfazer: para voltar, será preciso criar o usuário de novo.\n\nSe for só para tirar do Campo, use "Sem acesso" na coluna Acesso ao Campo.`)) return;
+    b.disabled = true; b.textContent = "Excluindo…";
+    const x = await C.fn("admin-usuarios", { acao: "excluir", id: b.dataset.del }, session.access_token);
+    if (x.erro) { b.disabled = false; b.textContent = "Excluir"; return toast(x.erro, true); }
+    toast(`Usuário "${nm}" excluído.`); usuarios();
   });
   if ($("#usave")) $("#usave").onclick = async () => {
     const email = $("#ue").value.trim(), senha = $("#us").value;
