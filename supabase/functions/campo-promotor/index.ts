@@ -194,7 +194,6 @@ Deno.serve(async (req) => {
         const conferencia = /total\s*pass/i.test(cliente) && /^(líder|lider|supervisor(a)?)$/i.test(d.funcao || "");
         const campos = ["uniforme","manga_longa","manga_curta","mochila","banner","toalha","treinamento","games"];
         const respostas = Object.fromEntries(campos.map((campo) => [campo, txt(b.conferencia?.[campo], 300)]));
-        if (conferencia && stv === "Realizada" && campos.some((campo) => !respostas[campo])) return json({ erro: "Preencha os campos da conferência TotalPass (use Não se aplica quando necessário)." }, 400);
         const pasta = conferencia ? txt(b.pasta_fotos, 2000) : "";
         if (pasta) {
           let url: URL;
@@ -214,7 +213,7 @@ Deno.serve(async (req) => {
         }
         const video = txt(b.video, 300);
         const updV: Record<string, unknown> = { registrado_em: new Date().toISOString(), status: stv };
-        if (conferencia) updV.links = { ...(visitaAtual.links || {}), conferencia_totalpass: { status: "Em conferência", respostas, pasta_fotos: pasta, enviada_em: new Date().toISOString() } };
+        if (conferencia && (pasta || Object.values(respostas).some(Boolean))) updV.links = { ...(visitaAtual.links || {}), conferencia_totalpass: { status: "Em conferência", respostas, pasta_fotos: pasta, enviada_em: new Date().toISOString() } };
         if (video && video.startsWith(`visitas/${d.visita_id}/`)) updV.video = video;
         if (txt(b.ocorrencia)) await db.from("campo_ocorrencias").insert({ diaria_id: d.id, tipo: txt(b.ocorrencia_tipo, 60) || "Relato do promotor", texto: txt(b.ocorrencia) });
         await db.from("campo_diarias").update({ status: FIM_VISITA[stv], enviado_em: new Date().toISOString() }).eq("id", d.id);
