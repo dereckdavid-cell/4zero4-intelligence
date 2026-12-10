@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SEA Campo · Backoffice</title>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Montserrat:wght@800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="campo.css?v=20261210d">
+<link rel="stylesheet" href="campo.css?v=20261210e">
 <style>
 .wrap{display:flex;flex-wrap:wrap;min-height:100vh}
 aside{flex:1 1 220px;max-width:250px;background:var(--lat);color:var(--on-lat);border-right:1px solid var(--line);padding:22px 14px;display:flex;flex-direction:column;gap:6px}
@@ -20,7 +20,7 @@ main{flex:999 1 560px;padding:24px clamp(16px,3vw,32px);display:grid;gap:18px;al
 #login{max-width:400px;margin:12vh auto;padding:0 16px;display:grid;gap:12px}
 @media(max-width:700px){aside{max-width:none;flex-basis:100%;flex-direction:row;flex-wrap:wrap;padding:12px}aside .logo{flex-basis:100%;padding:0 4px 4px}aside .eu{display:none}}
 </style>
-<script src="config.js?v=20261210d"></script>
+<script src="config.js?v=20261210e"></script>
 <script>window.CAMPO.tema(window.CAMPO.TEMA_SEA);</script>
 </head>
 <body>
@@ -39,14 +39,14 @@ main{flex:999 1 560px;padding:24px clamp(16px,3vw,32px);display:grid;gap:18px;al
   </div>
 </div>
 <div class="wrap hidden" id="sis">
-  <aside><div class="logo" id="alogo"><img src="../assets/logo-sea.png?v=20261210d" alt="SEA"><span>CAMPO</span></div><nav id="menu" style="display:contents"></nav>
+  <aside><div class="logo" id="alogo"><img src="../assets/logo-sea.png?v=20261210e" alt="SEA"><span>CAMPO</span></div><nav id="menu" style="display:contents"></nav>
     <div class="eu" id="eu"></div><button id="sair" style="font-size:13px">Sair</button></aside>
   <main id="main"></main>
 </div>
 <div id="dlg" class="dlg hidden"><div id="dlgc"></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="planilha.js?v=20261210d"></script>
+<script src="planilha.js?v=20261210e"></script>
 <script>
 {
 const C = window.CAMPO, esc = C.esc, n = C.n, $ = (s) => document.querySelector(s);
@@ -158,7 +158,7 @@ const PRESETS = C.PRESETS;
 async function inicio() {
   await carregarJobs();
   const { data: pc } = await sb.from("campo_v_pacotes").select("job_id,contratado,realizado");
-  const pac = {}; (pc || []).forEach((p) => { const x = (pac[p.job_id] ||= { c: 0, r: 0 }); x.c += p.contratado; x.r += p.realizado; });
+  const pac = {}; (pc || []).filter((p) => Number(p.contratado) > 0).forEach((p) => { const x = (pac[p.job_id] ||= { c: 0, r: 0 }); x.c += p.contratado; x.r += p.realizado; });
   const b = (S.busca || "").toLowerCase();
   const todas = S.filtro === "Todas as ações";
   const lst = S.jobs.filter((j) => todas || j.status === "Ativo" || j.status === "Planejamento")
@@ -811,7 +811,9 @@ async function painelVisitas() {
   const hoje = hojeISO(), sem = maisDias(7);
   const soma = (a, k) => a.reduce((t, x) => t + (Number(x[k]) || 0), 0);
   const real = V.filter((v) => v.status === "Realizada"), ag = V.filter((v) => v.status === "Agendada" || v.status === "Nova data");
-  const tot = { c: soma(P || [], "contratado"), ag: soma(P || [], "agendado"), re: soma(P || [], "realizado"), s: soma(P || [], "saldo") };
+  // como no Painel Geral da planilha: totais do contrato só com pacotes contratados
+  const PC = (P || []).filter((p) => Number(p.contratado) > 0), PF = (P || []).filter((p) => !(Number(p.contratado) > 0));
+  const tot = { c: soma(PC, "contratado"), ag: soma(PC, "agendado"), re: soma(PC, "realizado"), s: soma(PC, "saldo"), fora: soma(PF, "agendado") };
   const al = {
     "Agendada com data passada": V.filter((v) => (v.status === "Agendada" || v.status === "Nova data") && v.data && v.data < hoje),
     "Próximos 7 dias sem equipe": ag.filter((v) => v.data >= hoje && v.data <= sem && !v.pessoas),
@@ -830,18 +832,18 @@ async function painelVisitas() {
       <a class="btn red" href="${esc(portal)}" target="_blank" rel="noopener">Abrir portal do cliente ↗</a><button class="btn sec" id="cport">Copiar link para o cliente</button>
       <span class="muted">Não mostra nomes nem contatos dos promotores.</span></div></div>` : ""}
     <section class="kpis">
-      <div class="kpi"><span>Diárias contratadas</span><b>${n(tot.c)}</b><small>${n(tot.ag)} agendadas</small></div>
+      <div class="kpi"><span>Diárias contratadas</span><b>${n(tot.c)}</b><small>${n(tot.ag)} agendadas${tot.fora ? ` · ${n(tot.fora)} fora do contrato` : ""}</small></div>
       <div class="kpi"><span>Saldo do contrato</span><b style="${tot.s < 0 ? "color:var(--red-txt)" : ""}">${n(tot.s)}</b><small>diárias ainda não agendadas</small></div>
       <div class="kpi"><span>Diárias realizadas</span><b>${n(tot.re)}</b><small>${tot.c ? Math.round((tot.re / tot.c) * 100) : 0}% do contrato</small></div>
       <div class="kpi"><span>Visitas</span><b>${n(real.length)} / ${n(V.length)}</b><small>${n(ag.length)} a realizar</small></div>
       <div class="kpi"><span>Atendidos · cadastros</span><b>${n(soma(real, "atendidos"))}</b><small>${n(soma(real, "cadastros"))} cadastros no app</small></div>
     </section>
     <div class="card"><div class="hd"><h2>Pacotes de diárias</h2><small>canceladas também consomem, como no Painel Geral da planilha</small></div><div class="scroll"><table><thead><tr><th>Pacote</th><th class="n">Contratado</th><th class="n">Agendado</th><th class="n">Realizado</th><th class="n">A realizar</th><th class="n">Canceladas</th><th class="n">Saldo</th></tr></thead><tbody>
-      ${(P || []).map((p) => `<tr><td><b>${esc(p.nome)}</b></td><td class="n">${n(p.contratado)}</td><td class="n">${n(p.agendado)}</td><td class="n">${n(p.realizado)}</td><td class="n">${n(p.a_realizar)}</td><td class="n">${n(p.cancelado)}</td><td class="n">${p.saldo < 0 ? `<span class="chip bad">${n(-p.saldo)} acima</span>` : n(p.saldo)}</td></tr>`).join("") || '<tr><td colspan="7" class="muted">Cadastre os pacotes em Ações (jobs) › Editar.</td></tr>'}
+      ${(P || []).map((p) => `<tr><td><b>${esc(p.nome)}</b></td><td class="n">${n(p.contratado)}</td><td class="n">${n(p.agendado)}</td><td class="n">${n(p.realizado)}</td><td class="n">${n(p.a_realizar)}</td><td class="n">${n(p.cancelado)}</td><td class="n">${!(Number(p.contratado) > 0) ? '<span class="chip">fora do contrato</span>' : p.saldo < 0 ? `<span class="chip bad">${n(-p.saldo)} acima</span>` : n(p.saldo)}</td></tr>`).join("") || '<tr><td colspan="7" class="muted">Cadastre os pacotes em Ações (jobs) › Editar.</td></tr>'}
     </tbody></table></div></div>
     <div class="grid2">
       <div class="card"><div class="hd"><h2>O que o sistema detectou</h2></div><div class="bd">
-        ${estouro.map((p) => `<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>Pacote <b>${esc(p.nome)}</b> acima do contratado</span><span class="chip bad">${n(-p.saldo)} diária(s)</span></div>`).join("")}
+        ${estouro.map((p) => `<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>Pacote <b>${esc(p.nome)}</b> ${Number(p.contratado) > 0 ? "acima do contratado" : "fora do contrato (não entra no saldo)"}</span><span class="chip bad">${n(-p.saldo)} diária(s)</span></div>`).join("")}
         ${Object.entries(al).filter(([, l]) => l.length).map(([k, l]) => `<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>${esc(k)}</span><button class="btn min" data-alv="${esc(k)}">${l.length} →</button></div>`).join("") || (estouro.length ? "" : '<p class="muted">Nenhuma pendência.</p>')}
       </div></div>
       <div class="card"><div class="hd"><h2>Próximos 7 dias</h2><small>${semana.length} visita(s)</small></div><div class="bd">
