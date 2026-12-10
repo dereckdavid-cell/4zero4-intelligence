@@ -34,9 +34,10 @@ async function portalVisitas(db: ReturnType<typeof adm>, job: any, b: any) {
     const { data } = await db.from("campo_v_visitas").select(CAMPOS_VISITA).eq("job_id", job.id).order("data", { ascending: true }).order("codigo").range(de, de + 999);
     vis.push(...(data || [])); if (!data || data.length < 1000) break;
   }
+  const podeMostrarEvidencias = (v: any) => !v.links?.conferencia_totalpass || v.links.conferencia_totalpass.status === "Validada";
   if (b.acao === "fotos_visitas") {
     const pedir = new Set((Array.isArray(b.visitas) ? b.visitas : []).slice(0, 30));
-    const alvo = vis.filter((v: any) => pedir.has(v.id));
+    const alvo = vis.filter((v: any) => pedir.has(v.id) && podeMostrarEvidencias(v));
     if (!alvo.length) return json({ fotos: [], videos: [] });
     const { data: ds } = await db.from("campo_diarias").select("id,visita_id").in("visita_id", alvo.map((v: any) => v.id));
     const dv = new Map((ds || []).map((d: any) => [d.id, d.visita_id]));
@@ -54,14 +55,23 @@ async function portalVisitas(db: ReturnType<typeof adm>, job: any, b: any) {
   const vmap = new Map(vis.map((v: any) => [v.id, v]));
   const { data: fs0 } = await db.from("campo_fotos").select("diaria_id,tipo,arquivo,em,campo_diarias!inner(job_id,visita_id)")
     .eq("campo_diarias.job_id", job.id).not("campo_diarias.visita_id", "is", null).eq("tipo", "Ativação").order("em", { ascending: false }).limit(36);
-  const fs = (fs0 || []).map((f: any) => ({ diaria_id: f.diaria_id, tipo: f.tipo, arquivo: f.arquivo, em: f.em, visita_id: f.campo_diarias?.visita_id }));
+  const fs = (fs0 || []).filter((f: any) => { const v = vmap.get(f.campo_diarias?.visita_id); return v && podeMostrarEvidencias(v); }).map((f: any) => ({ diaria_id: f.diaria_id, tipo: f.tipo, arquivo: f.arquivo, em: f.em, visita_id: f.campo_diarias?.visita_id }));
   const dv = new Map(fs.map((f: any) => [f.diaria_id, f.visita_id]));
   const cod = new Map([...dv.entries()].map(([d, v]) => [d, { codigo: (vmap.get(v) as any)?.codigo, pdv: (vmap.get(v) as any)?.empresa }]));
   return json({
     job, modelo: "visitas",
     pacotes: pc || [],
     itens: (it || []).filter((x: any) => x.saidas > 0),
-    visitas: vis.map((v: any) => { const { pdv_id, ...r } = v; return { ...r, empresa_id: pdv_id }; }),
+    visitas: vis.map((v: any) => {
+      const { pdv_id, links, ...r } = v;
+      const { conferencia_totalpass: conferencia, ...linksLegados } = links || {};
+      const liberada = podeMostrarEvidencias(v);
+      return { ...r, empresa_id: pdv_id,
+        ...(liberada ? {} : { relatorio: null, fotos: 0, video: null }),
+        links: liberada ? { ...linksLegados, ...(conferencia?.pasta_fotos ? { pasta_fotos: conferencia.pasta_fotos } : {}) } : {},
+        conferencia: conferencia ? { status: liberada ? "Validada" : "Em conferência", ...(liberada ? { respostas: conferencia.respostas } : {}) } : null,
+      };
+    }),
     fotos: (await assinar(db, fs || [], cod)).map((f) => ({ ...f, visita_id: dv.get(f.diaria_id) })),
     gerado_em: new Date().toISOString(),
   });
