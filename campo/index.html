@@ -5,18 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SEA Campo · Backoffice</title>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Montserrat:wght@800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="campo.css?v=20261210b">
+<link rel="stylesheet" href="campo.css?v=20261210c">
 <style>
 .wrap{display:flex;flex-wrap:wrap;min-height:100vh}
-aside{flex:1 1 220px;max-width:250px;background:var(--red);color:var(--on-red);padding:22px 14px;display:flex;flex-direction:column;gap:6px}
-aside .logo{font:900 22px Montserrat,sans-serif;padding:0 8px 12px}aside .logo b{color:var(--on-red-mut)}
-aside button{text-align:left;min-height:44px;padding:0 12px;border-radius:10px;border:0;background:transparent;color:var(--on-red);font-weight:600;cursor:pointer}
-aside button.on{background:var(--on-red);color:var(--red)}
-aside .eu{margin-top:auto;font-size:12px;color:var(--on-red-mut);padding:8px}
+aside{flex:1 1 220px;max-width:250px;background:var(--lat);color:var(--on-lat);border-right:1px solid var(--line);padding:22px 14px;display:flex;flex-direction:column;gap:6px}
+aside .logo{font:900 22px Montserrat,sans-serif;padding:0 8px 12px;display:grid;gap:4px}aside .logo b{color:var(--on-lat-mut)}aside .logo img{height:30px;width:auto;display:block}aside .logo span{font:800 11px Montserrat,sans-serif;letter-spacing:3px;color:var(--on-lat-mut)}
+aside button{text-align:left;min-height:44px;padding:0 12px;border-radius:10px;border:0;background:transparent;color:var(--on-lat);font-weight:600;cursor:pointer}
+aside button.on{background:var(--lat-on);color:var(--lat-on-txt)}
+aside .eu{margin-top:auto;font-size:12px;color:var(--on-lat-mut);padding:8px}
 main{flex:999 1 560px;padding:24px clamp(16px,3vw,32px);display:grid;gap:18px;align-content:start}
 .eyebrow{color:var(--red-txt);font-weight:700;font-size:13px;text-transform:uppercase;letter-spacing:.5px}
 .filt{display:flex;gap:8px;flex-wrap:wrap}.filt>*{flex:0 1 190px}
-.kcard{cursor:pointer;text-align:left;font:inherit}.kcard.on{background:var(--ink);color:#fff}.kcard.on span{color:var(--acc-on-dark)}
+.kcard{cursor:pointer;text-align:left;font:inherit}.kcard.on{background:var(--ink);color:var(--on-ink)}.kcard.on span{color:var(--acc-on-dark)}
 #login{max-width:400px;margin:12vh auto;padding:0 16px;display:grid;gap:12px}
 @media(max-width:700px){aside{max-width:none;flex-basis:100%;flex-direction:row;flex-wrap:wrap;padding:12px}aside .logo{flex-basis:100%;padding:0 4px 4px}aside .eu{display:none}}
 </style>
@@ -37,15 +37,15 @@ main{flex:999 1 560px;padding:24px clamp(16px,3vw,32px);display:grid;gap:18px;al
   </div>
 </div>
 <div class="wrap hidden" id="sis">
-  <aside><div class="logo">SEA <b>CAMPO</b></div><nav id="menu" style="display:contents"></nav>
+  <aside><div class="logo" id="alogo"><img src="../assets/logo-sea.png?v=20261210c" alt="SEA"><span>CAMPO</span></div><nav id="menu" style="display:contents"></nav>
     <div class="eu" id="eu"></div><button id="sair" style="font-size:13px">Sair</button></aside>
   <main id="main"></main>
 </div>
 <div id="dlg" class="dlg hidden"><div id="dlgc"></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261210b"></script>
-<script src="planilha.js?v=20261210b"></script>
+<script src="config.js?v=20261210c"></script>
+<script src="planilha.js?v=20261210c"></script>
 <script>
 {
 const C = window.CAMPO, esc = C.esc, n = C.n, $ = (s) => document.querySelector(s);
@@ -67,6 +67,7 @@ const chip = (t) => `<span class="chip ${CHIP[t] ?? ""}">${esc(t)}</span>`;
 
 /* ---------- acesso ---------- */
 async function iniciar() {
+  C.tema?.(C.TEMA_SEA);
   const { data: { session } } = await sb.auth.getSession();
   if (!session) return mostrarLogin();
   const { data: p } = await sb.from("perfis").select("id,nome,email,papel,ativo,trocar_senha").eq("id", session.user.id).maybeSingle();
@@ -99,15 +100,16 @@ const ABAS_PDV = [["painel", "Painel"], ["diarias", "Diárias"], ["promotores", 
 const ABAS_VISITAS = [["painel", "Painel"], ["visitas", "Visitas"], ["promotores", "Promotores"], ["acompanhamento", "Acompanhamento"], ["financeiro", "Financeiro"], ["materiais", "Brindes e materiais"], ["custos", "Logística e orçamentos"], ["jobs", "Configurar ação"]];
 const MODELOS = { vendas_pdv: "Vendas em bar / PDV", visitas: "Visitas em empresas" };
 const ABAS_ = () => (jobAtual().modelo === "visitas" ? ABAS_VISITAS : ABAS_PDV);
-const temaDe = (j) => (j && j.premissas && j.premissas.tema) || null;
-const logoHTML = (j, h = 44) => {
+const temaDe = (j) => { const t = j && j.premissas && j.premissas.tema; return t && t.primaria ? t : (C.temaAuto?.(j) ? { ...C.temaAuto(j), ...(t || {}) } : t || null); };
+const logoHTML = (j, h = 44, menu = false) => {
   const u = S.logos[j?.id];
   return u ? `<img src="${esc(u)}" alt="${esc(j.cliente)}" style="height:${h}px;max-width:${h * 4}px;object-fit:contain;display:block">`
-    : `<span style="display:inline-grid;place-items:center;height:${h}px;min-width:${h}px;padding:0 8px;border-radius:10px;background:var(--red);color:var(--on-red);font:900 ${Math.round(h * 0.38)}px Montserrat,sans-serif">${esc(String(j?.cliente || "?").slice(0, 2).toUpperCase())}</span>`;
+    : `<span style="display:inline-grid;place-items:center;height:${h}px;min-width:${h}px;padding:0 8px;border-radius:10px;background:var(--${menu ? "on-lat" : "red"});color:var(--${menu ? "lat" : "on-red"});font:900 ${Math.round(h * 0.38)}px Montserrat,sans-serif">${esc(String(j?.cliente || "?").slice(0, 2).toUpperCase())}</span>`;
 };
 function menu() {
   const dentro = !!S.job && S.aba !== "inicio" && S.aba !== "usuarios";
-  C.tema?.(dentro ? temaDe(jobAtual()) : null);
+  const tt = dentro ? temaDe(jobAtual()) : C.TEMA_SEA; C.tema?.(tt);
+  const li = $("#alogo img"); if (li) li.style.filter = C.contraste?.((tt && (tt.lateral || tt.primaria)) || C.TEMA_PADRAO.primaria) === "#111111" ? "brightness(0)" : "";
   if (!dentro) {
     $("#menu").innerHTML = `<button data-a="inicio" class="${S.aba === "inicio" ? "on" : ""}">Clientes e ações</button>`
       + (pode("gestor") ? `<button data-a="usuarios" class="${S.aba === "usuarios" ? "on" : ""}">Usuários e acessos</button>` : "");
@@ -116,8 +118,8 @@ function menu() {
   }
   const j = jobAtual();
   $("#menu").innerHTML = `<button data-a="inicio" style="font-size:13px;opacity:.9">← Todas as ações</button>
-    <div style="padding:10px 8px 12px;display:grid;gap:6px;border-bottom:1px solid color-mix(in srgb, var(--on-red) 25%, transparent);margin-bottom:6px">${logoHTML(j, 40)}
-      <b style="font:800 14px Montserrat,sans-serif;text-transform:uppercase">${esc(j.cliente || "")}</b><span style="font-size:12px;color:var(--on-red-mut)">${esc(j.nome || "")}</span></div>`
+    <div style="padding:10px 8px 12px;display:grid;gap:6px;border-bottom:1px solid color-mix(in srgb, var(--on-lat) 25%, transparent);margin-bottom:6px">${logoHTML(j, 40, true)}
+      <b style="font:800 14px Montserrat,sans-serif;text-transform:uppercase">${esc(j.cliente || "")}</b><span style="font-size:12px;color:var(--on-lat-mut)">${esc(j.nome || "")}</span></div>`
     + ABAS_().map(([k, l]) => `<button data-a="${k}" class="${S.aba === k ? "on" : ""}">${l}</button>`).join("")
     + `<button id="mport">Portal do cliente ↗</button>`;
   $("#menu").querySelectorAll("[data-a]").forEach((b) => b.onclick = () => abrir(b.dataset.a));
@@ -151,11 +153,7 @@ const ligaJob = () => { document.querySelectorAll("[data-trocar]").forEach((b) =
 const jobAtual = () => S.jobs.find((j) => j.id === S.job) || {};
 
 /* ---------- CLIENTES E AÇÕES (tela inicial) ---------- */
-const PRESETS = {
-  "Vermelho e bege (Amstel)": { primaria: "#C8102E", destaque: "#C9A24A", fundo: "#F7F1E3" },
-  "Verde e preto (TotalPass)": { primaria: "#1BD760", destaque: "#111111", fundo: "#F1F6F2" },
-  "Verde Heineken": { primaria: "#00843D", destaque: "#C8102E", fundo: "#F2F6F2" },
-};
+const PRESETS = C.PRESETS;
 async function inicio() {
   await carregarJobs();
   const { data: pc } = await sb.from("campo_v_pacotes").select("job_id,contratado,realizado");
@@ -166,14 +164,14 @@ async function inicio() {
     .filter((j) => !b || `${j.cliente} ${j.marca || ""} ${j.nome} ${j.codigo}`.toLowerCase().includes(b))
     .sort((a, c) => (a.status === "Ativo" ? 0 : 1) - (c.status === "Ativo" ? 0 : 1) || String(a.cliente).localeCompare(c.cliente));
   const cartao = (j) => {
-    const t = { ...C.TEMA_PADRAO, ...(temaDe(j) || {}) }, vis = j.modelo === "visitas", p = pac[j.id] || { c: 0, r: 0 };
+    const t = { ...C.TEMA_PADRAO, ...(temaDe(j) || {}) }, lat = t.lateral || t.primaria, sob = C.contraste(lat), vis = j.modelo === "visitas", p = pac[j.id] || { c: 0, r: 0 };
     const num = vis ? `<b style="font:900 26px Montserrat,sans-serif">${n(p.r)} / ${n(p.c)}</b><span class="muted" style="font-size:12px">diárias realizadas / contratadas</span>`
       : `<b style="font:900 26px Montserrat,sans-serif">${n(j.diarias_realizadas)} / ${n(j.diarias_previstas)}</b><span class="muted" style="font-size:12px">diárias realizadas / previstas</span>`;
-    return `<div class="click" data-j="${j.id}" style="background:#fff;border:1.5px solid ${esc(t.destaque)};border-radius:16px;overflow:hidden;display:grid;cursor:pointer;box-shadow:0 2px 10px #0000000d">
-      <div style="background:${esc(t.primaria)};height:10px"></div>
-      <div style="background:${esc(t.fundo)};padding:16px;display:flex;align-items:center;gap:12px;min-height:84px">${S.logos[j.id] ? `<img src="${esc(S.logos[j.id])}" alt="${esc(j.cliente)}" style="height:52px;max-width:180px;object-fit:contain">`
-        : `<span style="display:inline-grid;place-items:center;height:52px;min-width:52px;padding:0 10px;border-radius:12px;background:${esc(t.primaria)};color:${esc(t.destaque)};font:900 20px Montserrat,sans-serif">${esc(String(j.cliente).slice(0, 2).toUpperCase())}</span>`}
-        <div style="display:grid;line-height:1.2"><b style="font:900 17px Montserrat,sans-serif;text-transform:uppercase">${esc(j.cliente)}</b><span class="muted" style="font-size:13px">${esc([j.marca && j.marca !== j.cliente ? j.marca : "", MODELOS[j.modelo] || MODELOS.vendas_pdv].filter(Boolean).join(" · "))}</span></div></div>
+    return `<div class="click" data-j="${j.id}" style="background:var(--card);border:1.5px solid ${esc(t.destaque)};border-radius:16px;overflow:hidden;display:grid;cursor:pointer;box-shadow:0 2px 10px #0000000d">
+      <div style="background:${esc(t.primaria)};height:8px"></div>
+      <div style="background:${esc(lat)};color:${sob};padding:16px;display:flex;align-items:center;gap:12px;min-height:84px">${S.logos[j.id] ? `<img src="${esc(S.logos[j.id])}" alt="${esc(j.cliente)}" style="height:52px;max-width:180px;object-fit:contain">`
+        : `<span style="display:inline-grid;place-items:center;height:52px;min-width:52px;padding:0 10px;border-radius:12px;background:${esc(t.primaria)};color:${C.contraste(t.primaria)};font:900 20px Montserrat,sans-serif">${esc(String(j.cliente).slice(0, 2).toUpperCase())}</span>`}
+        <div style="display:grid;line-height:1.2"><b style="font:900 17px Montserrat,sans-serif;text-transform:uppercase">${esc(j.cliente)}</b><span style="font-size:13px;opacity:.75">${esc([j.marca && j.marca !== j.cliente ? j.marca : "", MODELOS[j.modelo] || MODELOS.vendas_pdv].filter(Boolean).join(" · "))}</span></div></div>
       <div style="padding:14px 16px;display:grid;gap:6px"><b>${esc(j.nome)}</b><span class="muted" style="font-size:13px">${j.inicio ? C.data(j.inicio) + " a " + C.data(j.fim) : "sem período"}</span>
         <div style="display:grid">${num}</div>
         <div class="row" style="justify-content:space-between;margin-top:4px">${chip(j.status)}<span style="font-weight:700;color:var(--red-txt)">Abrir painel →</span></div></div></div>`;
@@ -661,7 +659,7 @@ async function jobs() {
 async function editarJob(j) {
   const x = j || { codigo: "", cliente: "", marca: "", nome: "", canal: "ON", mecanica: "", regra_qtd: 2, brinde: "", status: "Ativo", modelo: "vendas_pdv", premissas: {} };
   const pm = x.premissas || {};
-  const tm = { ...(pm.tema || {}) }; let logoArq = null;
+  const tm = { ...(pm.tema || {}) }; const tm0 = tm.primaria ? tm : { ...(C.temaAuto(x) || {}), ...tm }; let logoArq = null;
   const [{ data: sks }, { data: pcs }] = j ? await Promise.all([sb.from("campo_skus").select("*").eq("job_id", j.id).order("ordem"), sb.from("campo_pacotes").select("*").eq("job_id", j.id).order("ordem")]) : [{ data: [] }, { data: [] }];
   $("#dlgc").innerHTML = `
     <div class="row" style="justify-content:space-between"><h1>${j ? esc(j.codigo) : "Nova ação"}</h1><button class="btn sec" id="fx">Fechar</button></div>
@@ -696,7 +694,7 @@ async function editarJob(j) {
     </div>
     <div class="card"><div class="hd"><h2>Identidade visual da marca</h2><small>cores e logo do painel e do portal do cliente</small></div><div class="bd" style="display:grid;gap:10px">
       <div class="grid2">
-        ${[["tp", "Cor principal (menu e cabeçalho)", "primaria"], ["td", "Cor de destaque (bordas e detalhes)", "destaque"], ["tf", "Cor de fundo", "fundo"]].map(([id, lab, k]) => `<label class="f">${lab}<span class="row" style="gap:6px;flex-wrap:nowrap"><input type="color" id="${id}c" value="${esc(tm[k] || C.TEMA_PADRAO[k])}" style="width:56px;padding:2px;flex:none"><input id="${id}" value="${esc(tm[k] || C.TEMA_PADRAO[k])}" maxlength="7"></span></label>`).join("")}
+        ${[["tp", "Cor principal (botões e destaques)", "primaria"], ["tl", "Cor do menu lateral", "lateral"], ["td", "Cor de destaque (bordas e detalhes)", "destaque"], ["tf", "Cor de fundo (escuro deixa o painel todo escuro)", "fundo"]].map(([id, lab, k]) => { const v = tm0[k] || (k === "lateral" ? tm0.primaria || C.TEMA_PADRAO.primaria : C.TEMA_PADRAO[k]); return `<label class="f">${lab}<span class="row" style="gap:6px;flex-wrap:nowrap"><input type="color" id="${id}c" value="${esc(v)}" style="width:56px;padding:2px;flex:none"><input id="${id}" value="${esc(v)}" maxlength="7"></span></label>`; }).join("")}
         <label class="doc ${S.logos[x.id] ? "ok" : ""}" id="tll"><span>Logo da marca (PNG com fundo transparente, JPG ou SVG)</span><span id="tls">${S.logos[x.id] ? "✓ Logo cadastrado · trocar" : "+ Escolher arquivo"}</span><input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" id="tlf"></label>
       </div>
       <div class="row" style="gap:8px">${Object.entries(PRESETS).map(([nm]) => `<button class="btn sec" data-pre="${esc(nm)}" style="min-height:34px">${esc(nm)}</button>`).join("")}</div>
@@ -713,16 +711,16 @@ async function editarJob(j) {
   };
   $("#jmod").onchange = modo; modo();
   const prev = () => {
-    const P = $("#tp").value, Dd = $("#td").value, F = $("#tf").value;
+    const P = $("#tp").value, L = $("#tl").value, Dd = $("#td").value, F = $("#tf").value, esc2 = C.contraste(F) === "#FFFFFF";
     const lg = logoArq ? `<img src="data:${logoArq.mime};base64,${logoArq.b64}" style="height:36px;max-width:150px;object-fit:contain">` : S.logos[x.id] ? `<img src="${esc(S.logos[x.id])}" style="height:36px;max-width:150px;object-fit:contain">` : "";
-    $("#tprev").innerHTML = `<div style="display:flex;border:1px solid #ddd;border-radius:12px;overflow:hidden;min-height:120px"><div style="background:${esc(P)};width:150px;padding:12px;display:grid;gap:8px;align-content:start">${lg}<span style="background:${esc(Dd)};height:8px;border-radius:4px;width:80%"></span><span style="opacity:.6;background:#fff;height:8px;border-radius:4px;width:60%"></span></div>
-      <div style="background:${esc(F)};flex:1;padding:12px;display:grid;gap:8px;align-content:start"><b style="font:900 16px Montserrat,sans-serif;text-transform:uppercase">Prévia do painel</b><div style="border:1.5px solid ${esc(Dd)};background:#fff;border-radius:10px;padding:10px;max-width:220px">Indicador <b>123</b></div></div></div>`;
+    $("#tprev").innerHTML = `<div style="display:flex;border:1px solid #ddd;border-radius:12px;overflow:hidden;min-height:120px"><div style="background:${esc(L)};width:150px;padding:12px;display:grid;gap:8px;align-content:start">${lg}<span style="background:${esc(P)};height:8px;border-radius:4px;width:80%"></span><span style="opacity:.6;background:${C.contraste(L)};height:8px;border-radius:4px;width:60%"></span></div>
+      <div style="background:${esc(F)};color:${C.contraste(F)};flex:1;padding:12px;display:grid;gap:8px;align-content:start"><b style="font:900 16px Montserrat,sans-serif;text-transform:uppercase">Prévia do painel</b><div style="border:1.5px solid ${esc(Dd)};background:${esc2 ? "#1a1a1a" : "#fff"};border-radius:10px;padding:10px;max-width:220px">Indicador <b style="color:${esc(P)}">123</b></div><span style="background:${esc(P)};color:${C.contraste(P)};border-radius:8px;padding:6px 10px;width:max-content;font-weight:700;font-size:13px">Botão</span></div></div>`;
   };
-  [["tp", "primaria"], ["td", "destaque"], ["tf", "fundo"]].forEach(([id]) => {
+  [["tp", "primaria"], ["tl", "lateral"], ["td", "destaque"], ["tf", "fundo"]].forEach(([id]) => {
     $("#" + id + "c").oninput = () => { $("#" + id).value = $("#" + id + "c").value.toUpperCase(); prev(); };
     $("#" + id).oninput = () => { if (/^#[0-9a-f]{6}$/i.test($("#" + id).value)) { $("#" + id + "c").value = $("#" + id).value; prev(); } };
   });
-  $("#dlgc").querySelectorAll("[data-pre]").forEach((b) => b.onclick = () => { const t = PRESETS[b.dataset.pre]; [["tp", t.primaria], ["td", t.destaque], ["tf", t.fundo]].forEach(([id, v]) => { $("#" + id).value = v; $("#" + id + "c").value = v; }); prev(); });
+  $("#dlgc").querySelectorAll("[data-pre]").forEach((b) => b.onclick = () => { const t = PRESETS[b.dataset.pre]; [["tp", t.primaria], ["tl", t.lateral || t.primaria], ["td", t.destaque], ["tf", t.fundo]].forEach(([id, v]) => { $("#" + id).value = v; $("#" + id + "c").value = v; }); prev(); });
   $("#tlf").onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
     if (f.size > 3e6) return toast("Logo maior que 3 MB.", true);
@@ -731,7 +729,7 @@ async function editarJob(j) {
     $("#tll").classList.add("ok"); $("#tls").textContent = "✓ " + f.name; prev();
   };
   prev();
-  const temaNovo = () => { const ok = (v, d) => (/^#[0-9a-f]{6}$/i.test(v) ? v.toUpperCase() : d); return { ...tm, primaria: ok($("#tp").value, C.TEMA_PADRAO.primaria), destaque: ok($("#td").value, C.TEMA_PADRAO.destaque), fundo: ok($("#tf").value, C.TEMA_PADRAO.fundo) }; };
+  const temaNovo = () => { const ok = (v, d) => (/^#[0-9a-f]{6}$/i.test(v) ? v.toUpperCase() : d); return { ...tm, primaria: ok($("#tp").value, C.TEMA_PADRAO.primaria), destaque: ok($("#td").value, C.TEMA_PADRAO.destaque), fundo: ok($("#tf").value, C.TEMA_PADRAO.fundo), lateral: ok($("#tl").value, null) }; };
   $("#jsave").onclick = async () => {
     const vis = $("#jmod").value === "visitas";
     const lista = (id) => $(id).value.split(",").map((t) => t.trim()).filter(Boolean);
