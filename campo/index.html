@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SEA Campo · Backoffice</title>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Montserrat:wght@800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="campo.css">
+<link rel="stylesheet" href="campo.css?v=20261210b">
 <style>
 .wrap{display:flex;flex-wrap:wrap;min-height:100vh}
 aside{flex:1 1 220px;max-width:250px;background:var(--red);color:var(--on-red);padding:22px 14px;display:flex;flex-direction:column;gap:6px}
@@ -44,8 +44,8 @@ main{flex:999 1 560px;padding:24px clamp(16px,3vw,32px);display:grid;gap:18px;al
 <div id="dlg" class="dlg hidden"><div id="dlgc"></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js"></script>
-<script src="planilha.js"></script>
+<script src="config.js?v=20261210b"></script>
+<script src="planilha.js?v=20261210b"></script>
 <script>
 {
 const C = window.CAMPO, esc = C.esc, n = C.n, $ = (s) => document.querySelector(s);
@@ -107,7 +107,7 @@ const logoHTML = (j, h = 44) => {
 };
 function menu() {
   const dentro = !!S.job && S.aba !== "inicio" && S.aba !== "usuarios";
-  C.tema(dentro ? temaDe(jobAtual()) : null);
+  C.tema?.(dentro ? temaDe(jobAtual()) : null);
   if (!dentro) {
     $("#menu").innerHTML = `<button data-a="inicio" class="${S.aba === "inicio" ? "on" : ""}">Clientes e ações</button>`
       + (pode("gestor") ? `<button data-a="usuarios" class="${S.aba === "usuarios" ? "on" : ""}">Usuários e acessos</button>` : "");
