@@ -8,22 +8,22 @@
 <link rel="stylesheet" href="campo.css">
 <style>
 .wrap{display:flex;flex-wrap:wrap;min-height:100vh}
-aside{flex:1 1 220px;max-width:250px;background:var(--red);color:#fff;padding:22px 14px;display:flex;flex-direction:column;gap:6px}
-aside .logo{font:900 22px Montserrat,sans-serif;padding:0 8px 12px}aside .logo b{color:#F2D27A}
-aside button{text-align:left;min-height:44px;padding:0 12px;border-radius:10px;border:0;background:transparent;color:#fff;font-weight:600;cursor:pointer}
-aside button.on{background:#fff;color:var(--red)}
-aside .eu{margin-top:auto;font-size:12px;color:#F8DADD;padding:8px}
+aside{flex:1 1 220px;max-width:250px;background:var(--red);color:var(--on-red);padding:22px 14px;display:flex;flex-direction:column;gap:6px}
+aside .logo{font:900 22px Montserrat,sans-serif;padding:0 8px 12px}aside .logo b{color:var(--on-red-mut)}
+aside button{text-align:left;min-height:44px;padding:0 12px;border-radius:10px;border:0;background:transparent;color:var(--on-red);font-weight:600;cursor:pointer}
+aside button.on{background:var(--on-red);color:var(--red)}
+aside .eu{margin-top:auto;font-size:12px;color:var(--on-red-mut);padding:8px}
 main{flex:999 1 560px;padding:24px clamp(16px,3vw,32px);display:grid;gap:18px;align-content:start}
-.eyebrow{color:var(--red);font-weight:700;font-size:13px;text-transform:uppercase;letter-spacing:.5px}
+.eyebrow{color:var(--red-txt);font-weight:700;font-size:13px;text-transform:uppercase;letter-spacing:.5px}
 .filt{display:flex;gap:8px;flex-wrap:wrap}.filt>*{flex:0 1 190px}
-.kcard{cursor:pointer;text-align:left;font:inherit}.kcard.on{background:var(--ink);color:#fff}.kcard.on span{color:#F2D27A}
+.kcard{cursor:pointer;text-align:left;font:inherit}.kcard.on{background:var(--ink);color:#fff}.kcard.on span{color:var(--acc-on-dark)}
 #login{max-width:400px;margin:12vh auto;padding:0 16px;display:grid;gap:12px}
 @media(max-width:700px){aside{max-width:none;flex-basis:100%;flex-direction:row;flex-wrap:wrap;padding:12px}aside .logo{flex-basis:100%;padding:0 4px 4px}aside .eu{display:none}}
 </style>
 </head>
 <body>
 <div id="login" class="hidden">
-  <div style="font:900 26px Montserrat,sans-serif;color:var(--red)">SEA <span style="color:var(--gold)">CAMPO</span></div>
+  <div style="font:900 26px Montserrat,sans-serif;color:var(--red-txt)">SEA <span style="color:var(--gold)">CAMPO</span></div>
   <p class="muted">Entre com o mesmo usuário do Sistema de Fornecedores.</p>
   <form id="flog" style="display:grid;gap:10px">
     <label class="f">E-mail<input id="le" type="email" autocomplete="username" required></label>
@@ -51,7 +51,7 @@ main{flex:999 1 560px;padding:24px clamp(16px,3vw,32px);display:grid;gap:18px;al
 const C = window.CAMPO, esc = C.esc, n = C.n, $ = (s) => document.querySelector(s);
 const sb = supabase.createClient(C.url, C.chave);
 const BASE = location.href.replace(/[^/]*([?#].*)?$/, "");
-const S = { eu: null, nivel: null, jobs: [], job: null, aba: "painel", filtro: "Todas", busca: "", praca: "", etapa: "" };
+const S = { eu: null, nivel: null, jobs: [], job: null, aba: "inicio", logos: {}, filtro: "Todas", busca: "", praca: "", etapa: "" };
 const pode = (...nv) => nv.includes(S.nivel);
 const toast = (m, bad) => { const t = document.createElement("div"); t.className = "toast" + (bad ? " bad" : ""); t.textContent = m; document.body.append(t); setTimeout(() => t.remove(), 4500); };
 const ok = ({ error }, msg) => { if (error) { toast(error.message, true); return false; } if (msg) toast(msg); return true; };
@@ -95,13 +95,30 @@ $("#bns").onclick = async () => {
 };
 
 /* ---------- navegação ---------- */
-const ABAS_PDV = [["painel", "Painel"], ["diarias", "Diárias"], ["promotores", "Promotores"], ["acompanhamento", "Acompanhamento"], ["financeiro", "Financeiro"], ["jobs", "Ações (jobs)"], ["usuarios", "Usuários e acessos"]];
-const ABAS_VISITAS = [["painel", "Painel"], ["visitas", "Visitas"], ["promotores", "Promotores"], ["acompanhamento", "Acompanhamento"], ["financeiro", "Financeiro"], ["materiais", "Brindes e materiais"], ["custos", "Logística e orçamentos"], ["jobs", "Ações (jobs)"], ["usuarios", "Usuários e acessos"]];
+const ABAS_PDV = [["painel", "Painel"], ["diarias", "Diárias"], ["promotores", "Promotores"], ["acompanhamento", "Acompanhamento"], ["financeiro", "Financeiro"], ["jobs", "Configurar ação"]];
+const ABAS_VISITAS = [["painel", "Painel"], ["visitas", "Visitas"], ["promotores", "Promotores"], ["acompanhamento", "Acompanhamento"], ["financeiro", "Financeiro"], ["materiais", "Brindes e materiais"], ["custos", "Logística e orçamentos"], ["jobs", "Configurar ação"]];
 const MODELOS = { vendas_pdv: "Vendas em bar / PDV", visitas: "Visitas em empresas" };
 const ABAS_ = () => (jobAtual().modelo === "visitas" ? ABAS_VISITAS : ABAS_PDV);
+const temaDe = (j) => (j && j.premissas && j.premissas.tema) || null;
+const logoHTML = (j, h = 44) => {
+  const u = S.logos[j?.id];
+  return u ? `<img src="${esc(u)}" alt="${esc(j.cliente)}" style="height:${h}px;max-width:${h * 4}px;object-fit:contain;display:block">`
+    : `<span style="display:inline-grid;place-items:center;height:${h}px;min-width:${h}px;padding:0 8px;border-radius:10px;background:var(--red);color:var(--on-red);font:900 ${Math.round(h * 0.38)}px Montserrat,sans-serif">${esc(String(j?.cliente || "?").slice(0, 2).toUpperCase())}</span>`;
+};
 function menu() {
-  $("#menu").innerHTML = ABAS_().filter(([k]) => k !== "usuarios" || pode("gestor"))
-    .map(([k, l]) => `<button data-a="${k}" class="${S.aba === k ? "on" : ""}">${l}</button>`).join("")
+  const dentro = !!S.job && S.aba !== "inicio" && S.aba !== "usuarios";
+  C.tema(dentro ? temaDe(jobAtual()) : null);
+  if (!dentro) {
+    $("#menu").innerHTML = `<button data-a="inicio" class="${S.aba === "inicio" ? "on" : ""}">Clientes e ações</button>`
+      + (pode("gestor") ? `<button data-a="usuarios" class="${S.aba === "usuarios" ? "on" : ""}">Usuários e acessos</button>` : "");
+    $("#menu").querySelectorAll("[data-a]").forEach((b) => b.onclick = () => abrir(b.dataset.a));
+    return;
+  }
+  const j = jobAtual();
+  $("#menu").innerHTML = `<button data-a="inicio" style="font-size:13px;opacity:.9">← Todas as ações</button>
+    <div style="padding:10px 8px 12px;display:grid;gap:6px;border-bottom:1px solid color-mix(in srgb, var(--on-red) 25%, transparent);margin-bottom:6px">${logoHTML(j, 40)}
+      <b style="font:800 14px Montserrat,sans-serif;text-transform:uppercase">${esc(j.cliente || "")}</b><span style="font-size:12px;color:var(--on-red-mut)">${esc(j.nome || "")}</span></div>`
+    + ABAS_().map(([k, l]) => `<button data-a="${k}" class="${S.aba === k ? "on" : ""}">${l}</button>`).join("")
     + `<button id="mport">Portal do cliente ↗</button>`;
   $("#menu").querySelectorAll("[data-a]").forEach((b) => b.onclick = () => abrir(b.dataset.a));
   $("#mport").onclick = async () => {
@@ -111,19 +128,68 @@ function menu() {
   };
 }
 function abrir(a) {
-  if (!ABAS_().some(([k]) => k === a)) a = "painel";
-  S.aba = a; menu(); ({ painel, diarias, promotores, acompanhamento, financeiro, jobs, usuarios, visitas, materiais, custos })[a]();
+  if (a === "inicio") { S.job = null; S.filtro = "Todas"; S.busca = ""; S.praca = ""; }
+  else if (a !== "usuarios" && (!S.job || !S.jobs.find((j) => j.id === S.job))) a = "inicio";
+  else if (a !== "usuarios" && !ABAS_().some(([k]) => k === a)) a = "painel";
+  S.aba = a; menu(); window.scrollTo(0, 0);
+  ({ inicio, painel, diarias, promotores, acompanhamento, financeiro, jobs, usuarios, visitas, materiais, custos })[a]();
 }
+const entrar = (id, aba = "painel") => { S.job = id; S.filtro = "Todas"; S.busca = ""; S.praca = ""; abrir(aba); };
 async function carregarJobs() {
   const { data } = await sb.from("campo_v_jobs").select("*").order("inicio", { ascending: false });
-  S.jobs = data || []; if (!S.job || !S.jobs.find((j) => j.id === S.job)) S.job = (S.jobs.find((j) => j.status === "Ativo") || S.jobs[0] || {}).id;
+  S.jobs = data || [];
+  const faltam = S.jobs.map((j) => temaDe(j)?.logo).filter((p) => p && !S.logos["p:" + p]);
+  if (faltam.length) {
+    const { data: us } = await sb.storage.from("campo").createSignedUrls(faltam, 6 * 3600);
+    (us || []).forEach((u, i) => { if (u?.signedUrl) S.logos["p:" + faltam[i]] = u.signedUrl; });
+  }
+  S.jobs.forEach((j) => { const p = temaDe(j)?.logo; S.logos[j.id] = p ? S.logos["p:" + p] : null; });
 }
-const seletorJob = () => {
-  const cl = [...new Set(S.jobs.map((j) => j.cliente))].sort();
-  return `<label class="f" style="max-width:380px">Cliente · ação<select id="sj">${cl.map((c) => `<optgroup label="${esc(c)}">${S.jobs.filter((j) => j.cliente === c).map((j) => `<option value="${j.id}" ${j.id === S.job ? "selected" : ""}>${esc(j.cliente)} · ${esc(j.nome)}${j.status !== "Ativo" ? " (" + esc(j.status) + ")" : ""}</option>`).join("")}</optgroup>`).join("")}</select></label>`;
-};
-const ligaJob = (fn) => { const s = $("#sj"); if (s) s.onchange = () => { const antes = jobAtual().modelo; S.job = s.value; S.filtro = "Todas"; if (jobAtual().modelo !== antes) abrir(S.aba); else { menu(); fn(); } }; };
+// cabeçalho da ação atual (no lugar do antigo seletor): logo, cliente e botão para trocar
+const seletorJob = () => { const j = jobAtual(); return `<div class="row" style="gap:10px;align-items:center">${logoHTML(j, 38)}<div style="display:grid;line-height:1.2"><b>${esc(j.cliente || "")}</b><span class="muted" style="font-size:13px">${esc(j.nome || "")}</span></div><button class="btn sec" data-trocar="1" style="min-height:36px">Trocar ação</button></div>`; };
+const ligaJob = () => { document.querySelectorAll("[data-trocar]").forEach((b) => b.onclick = () => abrir("inicio")); };
 const jobAtual = () => S.jobs.find((j) => j.id === S.job) || {};
+
+/* ---------- CLIENTES E AÇÕES (tela inicial) ---------- */
+const PRESETS = {
+  "Vermelho e bege (Amstel)": { primaria: "#C8102E", destaque: "#C9A24A", fundo: "#F7F1E3" },
+  "Verde e preto (TotalPass)": { primaria: "#1BD760", destaque: "#111111", fundo: "#F1F6F2" },
+  "Verde Heineken": { primaria: "#00843D", destaque: "#C8102E", fundo: "#F2F6F2" },
+};
+async function inicio() {
+  await carregarJobs();
+  const { data: pc } = await sb.from("campo_v_pacotes").select("job_id,contratado,realizado");
+  const pac = {}; (pc || []).forEach((p) => { const x = (pac[p.job_id] ||= { c: 0, r: 0 }); x.c += p.contratado; x.r += p.realizado; });
+  const b = (S.busca || "").toLowerCase();
+  const todas = S.filtro === "Todas as ações";
+  const lst = S.jobs.filter((j) => todas || j.status === "Ativo" || j.status === "Planejamento")
+    .filter((j) => !b || `${j.cliente} ${j.marca || ""} ${j.nome} ${j.codigo}`.toLowerCase().includes(b))
+    .sort((a, c) => (a.status === "Ativo" ? 0 : 1) - (c.status === "Ativo" ? 0 : 1) || String(a.cliente).localeCompare(c.cliente));
+  const cartao = (j) => {
+    const t = { ...C.TEMA_PADRAO, ...(temaDe(j) || {}) }, vis = j.modelo === "visitas", p = pac[j.id] || { c: 0, r: 0 };
+    const num = vis ? `<b style="font:900 26px Montserrat,sans-serif">${n(p.r)} / ${n(p.c)}</b><span class="muted" style="font-size:12px">diárias realizadas / contratadas</span>`
+      : `<b style="font:900 26px Montserrat,sans-serif">${n(j.diarias_realizadas)} / ${n(j.diarias_previstas)}</b><span class="muted" style="font-size:12px">diárias realizadas / previstas</span>`;
+    return `<div class="click" data-j="${j.id}" style="background:#fff;border:1.5px solid ${esc(t.destaque)};border-radius:16px;overflow:hidden;display:grid;cursor:pointer;box-shadow:0 2px 10px #0000000d">
+      <div style="background:${esc(t.primaria)};height:10px"></div>
+      <div style="background:${esc(t.fundo)};padding:16px;display:flex;align-items:center;gap:12px;min-height:84px">${S.logos[j.id] ? `<img src="${esc(S.logos[j.id])}" alt="${esc(j.cliente)}" style="height:52px;max-width:180px;object-fit:contain">`
+        : `<span style="display:inline-grid;place-items:center;height:52px;min-width:52px;padding:0 10px;border-radius:12px;background:${esc(t.primaria)};color:${esc(t.destaque)};font:900 20px Montserrat,sans-serif">${esc(String(j.cliente).slice(0, 2).toUpperCase())}</span>`}
+        <div style="display:grid;line-height:1.2"><b style="font:900 17px Montserrat,sans-serif;text-transform:uppercase">${esc(j.cliente)}</b><span class="muted" style="font-size:13px">${esc([j.marca && j.marca !== j.cliente ? j.marca : "", MODELOS[j.modelo] || MODELOS.vendas_pdv].filter(Boolean).join(" · "))}</span></div></div>
+      <div style="padding:14px 16px;display:grid;gap:6px"><b>${esc(j.nome)}</b><span class="muted" style="font-size:13px">${j.inicio ? C.data(j.inicio) + " a " + C.data(j.fim) : "sem período"}</span>
+        <div style="display:grid">${num}</div>
+        <div class="row" style="justify-content:space-between;margin-top:4px">${chip(j.status)}<span style="font-weight:700;color:var(--red-txt)">Abrir painel →</span></div></div></div>`;
+  };
+  $("#main").innerHTML = `
+    <div class="row" style="justify-content:space-between;align-items:flex-end"><div><div class="eyebrow">SEA Campo</div><h1>Clientes e ações</h1></div>
+      ${pode("gestor", "operador") ? '<button class="btn red" id="nj">+ Nova ação</button>' : ""}</div>
+    <p class="muted" style="margin:0">Escolha o trabalho para abrir o painel. Cada ação abre com as cores e o logo da marca, para ninguém lançar no cliente errado.</p>
+    <div class="filt"><input id="bus" placeholder="Buscar cliente, marca ou ação" value="${esc(S.busca)}" style="flex-basis:300px">
+      <select id="fst">${["Ativas", "Todas as ações"].map((x) => `<option ${(todas ? "Todas as ações" : "Ativas") === x ? "selected" : ""}>${x}</option>`).join("")}</select></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px">${lst.map(cartao).join("") || '<div class="card"><div class="bd muted">Nenhuma ação encontrada.</div></div>'}</div>`;
+  $("#main").querySelectorAll("[data-j]").forEach((c) => c.onclick = () => entrar(c.dataset.j));
+  $("#bus").oninput = (e) => { S.busca = e.target.value; clearTimeout(inicio.t); inicio.t = setTimeout(() => inicio().then(() => { const i = $("#bus"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }), 350); };
+  $("#fst").onchange = (e) => { S.filtro = e.target.value === "Todas as ações" ? "Todas as ações" : "Todas"; inicio(); };
+  if ($("#nj")) $("#nj").onclick = () => editarJob(null);
+}
 
 /* ---------- PAINEL ---------- */
 async function painel() {
@@ -156,20 +222,20 @@ async function painel() {
       <div class="kpi"><span>PDVs visitados</span><b>${n(j.pdvs_visitados)}</b><small>${prs.length} praças</small></div>
       <div class="kpi"><span>Vendas</span><b>${n(j.vendas_total)} un</b><small>soma dos SKUs, calculada</small></div>
       <div class="kpi"><span>Brindes entregues</span><b>${n(j.brindes_entregues)}</b><small>${n(j.brindes_enviados)} enviados${j.meta_brindes ? ` · meta ${n(j.meta_brindes)}` : ""}</small></div>
-      <div class="kpi"><span>Pendências</span><b style="color:var(--red)">${n(j.alertas)}</b><small>para revisar</small></div>
+      <div class="kpi"><span>Pendências</span><b style="color:var(--red-txt)">${n(j.alertas)}</b><small>para revisar</small></div>
     </section>
     <div class="card"><div class="hd"><h2>Fechamento da ação</h2><small>${concl} de ${partic.length} promotor(es) concluídos · só conclui com a nota fiscal recebida</small></div><div class="bd row">
       ${["Em ação", "Aguardando solicitação de NF", "NF solicitada", "NF em conferência", "Concluído"].map((e) => `<button class="btn ${et[e] && e !== "Concluído" && e !== "Em ação" ? "red" : "sec"}" data-etp="${esc(e)}">${esc(e)}: ${et[e] || 0}</button>`).join("")}
     </div></div>
     <div class="grid2">
       <div class="card"><div class="hd"><h2>Situação das diárias</h2><small>clique para ver</small></div><div class="bd">
-        ${ORD.filter((s) => st[s]).map((s) => `<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid #F1E8D0">${chip(s)}<button class="btn min" data-st="${esc(s)}">${st[s]} →</button></div>`).join("") || '<p class="muted">Nenhuma diária cadastrada.</p>'}
+        ${ORD.filter((s) => st[s]).map((s) => `<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)">${chip(s)}<button class="btn min" data-st="${esc(s)}">${st[s]} →</button></div>`).join("") || '<p class="muted">Nenhuma diária cadastrada.</p>'}
       </div></div>
       <div class="card"><div class="hd"><h2>Situação dos promotores</h2><small>${noJob.size} escalado(s) nesta ação</small></div><div class="bd">
-        ${["Aprovado", "Em análise", "Documento pendente", "Reprovado", "Inativo"].filter((s) => pst[s]).map((s) => `<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid #F1E8D0">${chip(s)}<button class="btn min" data-pr="1">${pst[s]} →</button></div>`).join("") || '<p class="muted">Nenhum promotor cadastrado. Envie convites em Promotores.</p>'}
+        ${["Aprovado", "Em análise", "Documento pendente", "Reprovado", "Inativo"].filter((s) => pst[s]).map((s) => `<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)">${chip(s)}<button class="btn min" data-pr="1">${pst[s]} →</button></div>`).join("") || '<p class="muted">Nenhum promotor cadastrado. Envie convites em Promotores.</p>'}
       </div></div>
       <div class="card"><div class="hd"><h2>O que o sistema detectou</h2></div><div class="bd">
-        ${Object.entries(al).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid #F1E8D0"><span>${esc(k)}</span><button class="btn min" data-al="${esc(k)}">${v} →</button></div>`).join("") || '<p class="muted">Nenhuma pendência.</p>'}
+        ${Object.entries(al).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>${esc(k)}</span><button class="btn min" data-al="${esc(k)}">${v} →</button></div>`).join("") || '<p class="muted">Nenhuma pendência.</p>'}
       </div></div>
       <div class="card"><div class="hd"><h2>Vendas e brindes por praça</h2></div><div class="bd">
         ${prs.map(([uf, x]) => `<div class="bar"><b>${esc(uf)}</b><span style="display:grid;gap:3px"><i style="width:${x.v / mx * 100}%"></i><i class="g" style="width:${x.b / mx * 100}%"></i></span><span class="n" style="text-align:right">${n(x.v)} · ${n(x.b)}</span></div>`).join("") || '<p class="muted">Sem diárias realizadas.</p>'}
@@ -199,7 +265,7 @@ async function diarias() {
     <section class="kpis">${Object.keys(FS).map((k) => `<button class="kpi kcard ${S.filtro === k ? "on" : ""}" data-f="${k}"><span>${k}</span><b>${ds.filter(FS[k]).length}</b></button>`).join("")}</section>
     <div class="filt"><input id="bus" placeholder="Buscar código, PDV ou promotor" value="${esc(S.busca)}" style="flex-basis:280px">
       <select id="fpr"><option value="">Todas as praças</option>${pracas.map((p) => `<option ${S.praca === p ? "selected" : ""}>${esc(p)}</option>`).join("")}</select>
-      ${/^(al|st):/.test(S.filtro) ? `<span class="chip red">${esc(S.filtro.slice(3))} <button class="btn min" id="lim" style="color:#fff;min-height:0">×</button></span>` : ""}</div>
+      ${/^(al|st):/.test(S.filtro) ? `<span class="chip red">${esc(S.filtro.slice(3))} <button class="btn min" id="lim" style="color:var(--on-red);min-height:0">×</button></span>` : ""}</div>
     <div class="card"><div class="hd"><h2>${lst.length} diária(s)</h2><small>clique para abrir</small></div><div class="scroll">
       <table class="stack"><thead><tr><th>Ação</th><th>PDV</th><th>Praça</th><th>Data</th><th>Promotor</th><th>Situação</th><th class="n">Vendas</th><th class="n">Brindes</th><th>Detectado</th></tr></thead><tbody>
       ${lst.map((d) => `<tr class="click" data-id="${d.id}"><td><b>${esc(d.codigo)}</b></td><td>${esc(d.pdv || "—")}</td><td>${esc(d.uf || "")}</td><td>${C.data(d.data)}</td><td>${esc(d.promotor || "—")}</td><td>${chip(d.status)}</td><td class="n">${n(d.vendas_total)}</td><td class="n">${n(d.brindes_entregues)}</td><td>${d.alerta ? `<span class="chip bad">${esc(d.alerta)}</span>` : ""}</td></tr>`).join("")}
@@ -434,7 +500,7 @@ async function acompanhamento() {
       <div class="muted">${fechados} de ${part.length} promotor(es) concluídos · a participação só conclui com a nota fiscal recebida e aprovada</div></div>
       ${pendNf ? `<span class="chip bad">${pendNf} com nota fiscal pendente</span>` : '<span class="chip ok">Nenhuma nota pendente</span>'}</div></div>
     <section class="kpis">${ETAPAS.filter((e) => cont[e]).map((e) => `<button class="kpi kcard ${fil === e ? "on" : ""}" data-et="${esc(e)}"><span>${esc(e)}</span><b>${cont[e]}</b></button>`).join("") || '<p class="muted">Nenhum promotor nesta ação ainda.</p>'}</section>
-    ${fil ? `<div><span class="chip red">${esc(fil)} <button class="btn min" id="lim" style="color:#fff;min-height:0">×</button></span></div>` : ""}
+    ${fil ? `<div><span class="chip red">${esc(fil)} <button class="btn min" id="lim" style="color:var(--on-red);min-height:0">×</button></span></div>` : ""}
     <div class="card"><div class="hd"><h2>${lst.length} pessoa(s)</h2><small>etapa atual de cada promotor nesta ação</small></div><div class="scroll">
       <table class="stack"><thead><tr><th>Promotor</th><th>Etapa</th><th class="n">Diárias</th><th class="n">A solicitar</th><th>Nota fiscal</th><th>O que fazer</th></tr></thead><tbody>
       ${lst.map((l) => {
@@ -508,7 +574,7 @@ async function financeiro() {
       <div class="kpi"><span>Pagas</span><b>${L.filter((n) => n.status === "Paga").length}</b><small>${brl(soma((n) => n.status === "Paga"))}</small></div>
     </section>
     ${ed ? `<div class="card"><div class="hd"><h2>Solicitar notas do término da ação</h2><small>${pendProm} promotor(es) com diárias realizadas sem nota</small></div><div class="bd" style="display:grid;gap:10px">
-      <p class="muted" style="margin:0">Gera uma solicitação por promotor, somando as diárias <b>realizadas</b> que ainda não têm nota${j.valor_diaria ? ` (valor da diária nesta ação: ${brl(j.valor_diaria)})` : ' — <b style="color:var(--red)">defina o valor da diária em Ações (jobs)</b>'}. Depois envie a mensagem pelo WhatsApp ou e-mail.</p>
+      <p class="muted" style="margin:0">Gera uma solicitação por promotor, somando as diárias <b>realizadas</b> que ainda não têm nota${j.valor_diaria ? ` (valor da diária nesta ação: ${brl(j.valor_diaria)})` : ' — <b style="color:var(--red-txt)">defina o valor da diária em Ações (jobs)</b>'}. Depois envie a mensagem pelo WhatsApp ou e-mail.</p>
       <div class="grid2"><label class="f">Emitir a partir de<input id="gde" type="date" value="${de}"></label><label class="f">Emitir até<input id="gate" type="date" value="${ate}"></label>
       <button class="btn red" id="gerar" ${pendProm ? "" : "disabled"}>Gerar solicitações</button></div>
       <p class="muted" style="margin:0">Previsão de pagamento pela data de emissão: dias 1 a 7 → dia 21 · dias 8 a 14 → dia 28 · dias 15 a 20 → dia 14 do mês seguinte.</p></div></div>` : ""}
@@ -572,7 +638,8 @@ async function financeiro() {
 /* ---------- JOBS ---------- */
 async function jobs() {
   await carregarJobs();
-  const { data: full } = await sb.from("campo_jobs").select("*").order("criado_em", { ascending: false });
+  const { data: full0 } = await sb.from("campo_jobs").select("*").order("criado_em", { ascending: false });
+  const full = (full0 || []).filter((j) => j.id === S.job);
   $("#main").innerHTML = `
     <div class="row" style="justify-content:space-between;align-items:flex-end"><div><div class="eyebrow">Cadastro</div><h1>Ações (jobs)</h1></div>
       ${pode("gestor", "operador") ? '<button class="btn red" id="nj">+ Nova ação</button>' : ""}</div>
@@ -594,6 +661,7 @@ async function jobs() {
 async function editarJob(j) {
   const x = j || { codigo: "", cliente: "", marca: "", nome: "", canal: "ON", mecanica: "", regra_qtd: 2, brinde: "", status: "Ativo", modelo: "vendas_pdv", premissas: {} };
   const pm = x.premissas || {};
+  const tm = { ...(pm.tema || {}) }; let logoArq = null;
   const [{ data: sks }, { data: pcs }] = j ? await Promise.all([sb.from("campo_skus").select("*").eq("job_id", j.id).order("ordem"), sb.from("campo_pacotes").select("*").eq("job_id", j.id).order("ordem")]) : [{ data: [] }, { data: [] }];
   $("#dlgc").innerHTML = `
     <div class="row" style="justify-content:space-between"><h1>${j ? esc(j.codigo) : "Nova ação"}</h1><button class="btn sec" id="fx">Fechar</button></div>
@@ -626,6 +694,14 @@ async function editarJob(j) {
       <label class="f">Meta de brindes<input id="jmt" inputmode="numeric" value="${x.meta_brindes || ""}"></label>
       <label class="f">Canal<select id="jca"><option ${x.canal === "ON" ? "selected" : ""}>ON</option><option ${x.canal === "OFF" ? "selected" : ""}>OFF</option></select></label>
     </div>
+    <div class="card"><div class="hd"><h2>Identidade visual da marca</h2><small>cores e logo do painel e do portal do cliente</small></div><div class="bd" style="display:grid;gap:10px">
+      <div class="grid2">
+        ${[["tp", "Cor principal (menu e cabeçalho)", "primaria"], ["td", "Cor de destaque (bordas e detalhes)", "destaque"], ["tf", "Cor de fundo", "fundo"]].map(([id, lab, k]) => `<label class="f">${lab}<span class="row" style="gap:6px;flex-wrap:nowrap"><input type="color" id="${id}c" value="${esc(tm[k] || C.TEMA_PADRAO[k])}" style="width:56px;padding:2px;flex:none"><input id="${id}" value="${esc(tm[k] || C.TEMA_PADRAO[k])}" maxlength="7"></span></label>`).join("")}
+        <label class="doc ${S.logos[x.id] ? "ok" : ""}" id="tll"><span>Logo da marca (PNG com fundo transparente, JPG ou SVG)</span><span id="tls">${S.logos[x.id] ? "✓ Logo cadastrado · trocar" : "+ Escolher arquivo"}</span><input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" id="tlf"></label>
+      </div>
+      <div class="row" style="gap:8px">${Object.entries(PRESETS).map(([nm]) => `<button class="btn sec" data-pre="${esc(nm)}" style="min-height:34px">${esc(nm)}</button>`).join("")}</div>
+      <div id="tprev"></div>
+    </div></div>
     <label class="f" id="jskl">Produtos (SKUs), um por linha. Marque com * os que contam para o brinde<textarea id="jsk">${(sks || []).map((s) => (s.conta_brinde ? "*" : "") + s.nome).join("\n")}</textarea></label>
     <button class="btn red" id="jsave">Salvar ação</button>`;
   $("#dlg").classList.remove("hidden"); $("#fx").onclick = fechar;
@@ -636,27 +712,53 @@ async function editarJob(j) {
       : "Promotores vendem em bares e PDVs: diárias por ponto, vendas por SKU e brinde pela mecânica (unidades por brinde).";
   };
   $("#jmod").onchange = modo; modo();
+  const prev = () => {
+    const P = $("#tp").value, Dd = $("#td").value, F = $("#tf").value;
+    const lg = logoArq ? `<img src="data:${logoArq.mime};base64,${logoArq.b64}" style="height:36px;max-width:150px;object-fit:contain">` : S.logos[x.id] ? `<img src="${esc(S.logos[x.id])}" style="height:36px;max-width:150px;object-fit:contain">` : "";
+    $("#tprev").innerHTML = `<div style="display:flex;border:1px solid #ddd;border-radius:12px;overflow:hidden;min-height:120px"><div style="background:${esc(P)};width:150px;padding:12px;display:grid;gap:8px;align-content:start">${lg}<span style="background:${esc(Dd)};height:8px;border-radius:4px;width:80%"></span><span style="opacity:.6;background:#fff;height:8px;border-radius:4px;width:60%"></span></div>
+      <div style="background:${esc(F)};flex:1;padding:12px;display:grid;gap:8px;align-content:start"><b style="font:900 16px Montserrat,sans-serif;text-transform:uppercase">Prévia do painel</b><div style="border:1.5px solid ${esc(Dd)};background:#fff;border-radius:10px;padding:10px;max-width:220px">Indicador <b>123</b></div></div></div>`;
+  };
+  [["tp", "primaria"], ["td", "destaque"], ["tf", "fundo"]].forEach(([id]) => {
+    $("#" + id + "c").oninput = () => { $("#" + id).value = $("#" + id + "c").value.toUpperCase(); prev(); };
+    $("#" + id).oninput = () => { if (/^#[0-9a-f]{6}$/i.test($("#" + id).value)) { $("#" + id + "c").value = $("#" + id).value; prev(); } };
+  });
+  $("#dlgc").querySelectorAll("[data-pre]").forEach((b) => b.onclick = () => { const t = PRESETS[b.dataset.pre]; [["tp", t.primaria], ["td", t.destaque], ["tf", t.fundo]].forEach(([id, v]) => { $("#" + id).value = v; $("#" + id + "c").value = v; }); prev(); });
+  $("#tlf").onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    if (f.size > 3e6) return toast("Logo maior que 3 MB.", true);
+    const b64 = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.readAsDataURL(f); });
+    logoArq = { mime: f.type, b64, ext: ({ "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/svg+xml": "svg" })[f.type] || "png", file: f };
+    $("#tll").classList.add("ok"); $("#tls").textContent = "✓ " + f.name; prev();
+  };
+  prev();
+  const temaNovo = () => { const ok = (v, d) => (/^#[0-9a-f]{6}$/i.test(v) ? v.toUpperCase() : d); return { ...tm, primaria: ok($("#tp").value, C.TEMA_PADRAO.primaria), destaque: ok($("#td").value, C.TEMA_PADRAO.destaque), fundo: ok($("#tf").value, C.TEMA_PADRAO.fundo) }; };
   $("#jsave").onclick = async () => {
     const vis = $("#jmod").value === "visitas";
     const lista = (id) => $(id).value.split(",").map((t) => t.trim()).filter(Boolean);
     const row = vis
       ? { codigo: $("#jc").value.trim().toUpperCase(), status: $("#js").value, cliente: $("#jcl").value.trim(), marca: $("#jm").value.trim(), nome: $("#jn").value.trim(), mecanica: $("#jme").value,
           modelo: "visitas", inicio: $("#ji2").value || null, fim: $("#jf2").value || null, valor_diaria: dec($("#jvd2").value), canal: null, regra_qtd: 1,
-          premissas: { ...pm, tipos: lista("#jtp"), acoes: lista("#jac"), funcoes: lista("#jfn"), pct_logistica: (dec($("#jpl").value) ?? 0) / 100, pct_km: (dec($("#jpk").value) ?? 0) / 100 } }
+          premissas: { ...pm, tema: temaNovo(), tipos: lista("#jtp"), acoes: lista("#jac"), funcoes: lista("#jfn"), pct_logistica: (dec($("#jpl").value) ?? 0) / 100, pct_km: (dec($("#jpk").value) ?? 0) / 100 } }
       : { codigo: $("#jc").value.trim().toUpperCase(), status: $("#js").value, cliente: $("#jcl").value.trim(), marca: $("#jm").value.trim(), nome: $("#jn").value.trim(), mecanica: $("#jme").value, modelo: "vendas_pdv",
-          regra_qtd: Number($("#jr").value) || 1, brinde: $("#jb").value, inicio: $("#ji").value || null, fim: $("#jf").value || null, meta_brindes: Number($("#jmt").value) || null, canal: $("#jca").value, valor_diaria: dec($("#jvd").value) };
+          regra_qtd: Number($("#jr").value) || 1, brinde: $("#jb").value, inicio: $("#ji").value || null, fim: $("#jf").value || null, meta_brindes: Number($("#jmt").value) || null, canal: $("#jca").value, valor_diaria: dec($("#jvd").value), premissas: { ...pm, tema: temaNovo() } };
     if (!row.codigo || !row.cliente || !row.nome) return toast("Preencha código, cliente e nome.", true);
     const pacs = vis ? $("#jpc").value.split("\n").map((l) => l.split(/[;\t]/).map((c) => c.trim())).filter((c) => c[0]).map(([nome, q], i) => ({ nome, contratado: Math.max(0, Math.round(dec(q) || 0)), ordem: i })) : [];
     const r = j ? await sb.from("campo_jobs").update(row).eq("id", j.id).select("id").single() : await sb.from("campo_jobs").insert(row).select("id").single();
     if (!ok(r)) return;
     const jid = r.data.id;
+    if (logoArq) {
+      const path = `marcas/${jid}/logo-${Date.now()}.${logoArq.ext}`;
+      const up = await sb.storage.from("campo").upload(path, logoArq.file, { contentType: logoArq.mime });
+      if (up.error) toast("Ação salva, mas o logo não subiu: " + up.error.message, true);
+      else { const nt = { ...row.premissas.tema, logo: path }; await sb.from("campo_jobs").update({ premissas: { ...row.premissas, tema: nt } }).eq("id", jid); }
+    }
     if (vis) {
       if (pacs.length && !ok(await sb.from("campo_pacotes").upsert(pacs.map((p) => ({ ...p, job_id: jid })), { onConflict: "job_id,nome" }))) return;
-      toast("Ação salva"); fechar(); S.job = jid; await carregarJobs(); abrir("jobs"); return;
+      toast("Ação salva"); fechar(); await carregarJobs(); entrar(jid, j ? "jobs" : "painel"); return;
     }
     const linhas = $("#jsk").value.split("\n").map((l) => l.trim()).filter(Boolean).map((l, i) => ({ job_id: jid, nome: l.replace(/^\*/, "").trim(), conta_brinde: l.startsWith("*"), ordem: i + 1 }));
     if (linhas.length && !ok(await sb.from("campo_skus").upsert(linhas, { onConflict: "job_id,nome" }))) return;
-    toast("Ação salva"); fechar(); S.job = jid; jobs();
+    toast("Ação salva"); fechar(); await carregarJobs(); entrar(jid, j ? "jobs" : "painel");
   };
 }
 async function importar() {
@@ -730,7 +832,7 @@ async function painelVisitas() {
       <span class="muted">Não mostra nomes nem contatos dos promotores.</span></div></div>` : ""}
     <section class="kpis">
       <div class="kpi"><span>Diárias contratadas</span><b>${n(tot.c)}</b><small>${n(tot.ag)} agendadas</small></div>
-      <div class="kpi"><span>Saldo do contrato</span><b style="${tot.s < 0 ? "color:var(--red)" : ""}">${n(tot.s)}</b><small>diárias ainda não agendadas</small></div>
+      <div class="kpi"><span>Saldo do contrato</span><b style="${tot.s < 0 ? "color:var(--red-txt)" : ""}">${n(tot.s)}</b><small>diárias ainda não agendadas</small></div>
       <div class="kpi"><span>Diárias realizadas</span><b>${n(tot.re)}</b><small>${tot.c ? Math.round((tot.re / tot.c) * 100) : 0}% do contrato</small></div>
       <div class="kpi"><span>Visitas</span><b>${n(real.length)} / ${n(V.length)}</b><small>${n(ag.length)} a realizar</small></div>
       <div class="kpi"><span>Atendidos · cadastros</span><b>${n(soma(real, "atendidos"))}</b><small>${n(soma(real, "cadastros"))} cadastros no app</small></div>
@@ -740,11 +842,11 @@ async function painelVisitas() {
     </tbody></table></div></div>
     <div class="grid2">
       <div class="card"><div class="hd"><h2>O que o sistema detectou</h2></div><div class="bd">
-        ${estouro.map((p) => `<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid #F1E8D0"><span>Pacote <b>${esc(p.nome)}</b> acima do contratado</span><span class="chip bad">${n(-p.saldo)} diária(s)</span></div>`).join("")}
-        ${Object.entries(al).filter(([, l]) => l.length).map(([k, l]) => `<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid #F1E8D0"><span>${esc(k)}</span><button class="btn min" data-alv="${esc(k)}">${l.length} →</button></div>`).join("") || (estouro.length ? "" : '<p class="muted">Nenhuma pendência.</p>')}
+        ${estouro.map((p) => `<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>Pacote <b>${esc(p.nome)}</b> acima do contratado</span><span class="chip bad">${n(-p.saldo)} diária(s)</span></div>`).join("")}
+        ${Object.entries(al).filter(([, l]) => l.length).map(([k, l]) => `<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>${esc(k)}</span><button class="btn min" data-alv="${esc(k)}">${l.length} →</button></div>`).join("") || (estouro.length ? "" : '<p class="muted">Nenhuma pendência.</p>')}
       </div></div>
       <div class="card"><div class="hd"><h2>Próximos 7 dias</h2><small>${semana.length} visita(s)</small></div><div class="bd">
-        ${semana.slice(0, 12).map((v) => `<div class="row click" data-v="${v.id}" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid #F1E8D0"><span><b>${C.data(v.data)}</b> · ${esc(v.empresa || "")} <span class="muted">${esc(v.regional || "")}</span></span>${v.pessoas ? `<span class="chip ok">${v.pessoas} na equipe</span>` : '<span class="chip bad">sem equipe</span>'}</div>`).join("") || '<p class="muted">Nada agendado na semana.</p>'}
+        ${semana.slice(0, 12).map((v) => `<div class="row click" data-v="${v.id}" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span><b>${C.data(v.data)}</b> · ${esc(v.empresa || "")} <span class="muted">${esc(v.regional || "")}</span></span>${v.pessoas ? `<span class="chip ok">${v.pessoas} na equipe</span>` : '<span class="chip bad">sem equipe</span>'}</div>`).join("") || '<p class="muted">Nada agendado na semana.</p>'}
       </div></div>
       <div class="card"><div class="hd"><h2>Fechamento com os promotores</h2><small>só conclui com a nota fiscal</small></div><div class="bd row">
         ${["Em ação", "Aguardando solicitação de NF", "NF solicitada", "NF em conferência", "Concluído"].map((e) => `<button class="btn ${et[e] && e !== "Concluído" && e !== "Em ação" ? "red" : "sec"}" data-etp="${esc(e)}">${esc(e)}: ${et[e] || 0}</button>`).join("")}
@@ -790,7 +892,7 @@ async function visitas() {
     <section class="kpis">${Object.keys(FS).map((k) => `<button class="kpi kcard ${S.filtro === k ? "on" : ""}" data-f="${k}"><span>${k}</span><b>${V.filter(FS[k]).length}</b></button>`).join("")}</section>
     <div class="filt"><input id="bus" placeholder="Buscar empresa, cidade, equipe ou tema" value="${esc(S.busca)}" style="flex-basis:300px">
       <select id="freg"><option value="">Todas as regionais</option>${regs.map((r) => `<option ${S.praca === r ? "selected" : ""}>${esc(r)}</option>`).join("")}</select>
-      ${S.filtro.startsWith("al:") ? `<span class="chip red">${esc(S.filtro.slice(3))} <button class="btn min" id="lim" style="color:#fff;min-height:0">×</button></span>` : ""}</div>
+      ${S.filtro.startsWith("al:") ? `<span class="chip red">${esc(S.filtro.slice(3))} <button class="btn min" id="lim" style="color:var(--on-red);min-height:0">×</button></span>` : ""}</div>
     <div class="card"><div class="hd"><h2>${lst.length} visita(s)</h2><small>clique para abrir a ficha</small></div><div class="scroll">
       <table class="stack"><thead><tr><th>Data</th><th>Empresa</th><th>Regional</th><th>Horário</th><th>Tipo · tema</th><th>Pacote</th><th>Equipe</th><th class="n">Atend.</th><th>Situação</th></tr></thead><tbody>
       ${ordem.slice(0, 400).map((v) => `<tr class="click" data-id="${v.id}"><td><b>${C.data(v.data)}</b></td><td>${esc(v.empresa || "—")}<br><span class="muted">${esc(v.cidade || "")}</span></td><td>${esc(v.regional || "")}</td><td>${esc(v.horario || "")}</td>
@@ -828,7 +930,7 @@ async function editarVisita(id) {
   const FUN = premissa("funcoes", ["Líder", "Promotor", "Apresentador"]);
   const nomeItem = (iid) => (itens || []).find((i) => i.id === iid)?.nome || "Item";
   const LK = { foto_checkin: "Check-in", foto_1: "Foto 1", foto_2: "Foto 2", foto_3: "Foto 3", video: "Vídeo", relatorio: "Relatório" };
-  const desenhaEquipe = () => team.map((d, i) => `<div class="row" style="gap:6px;align-items:end;border-bottom:1px solid #F1E8D0;padding-bottom:6px">
+  const desenhaEquipe = () => team.map((d, i) => `<div class="row" style="gap:6px;align-items:end;border-bottom:1px solid var(--line);padding-bottom:6px">
       <label class="f" style="flex:0 1 130px">Função<select data-eqf="${i}" ${ed ? "" : "disabled"}>${FUN.map((f) => `<option ${d.funcao === f ? "selected" : ""}>${esc(f)}</option>`).join("")}</select></label>
       <label class="f" style="flex:1 1 220px">Pessoa<select data-eqp="${i}" ${ed && !d.enviado_em ? "" : "disabled"}><option value="">${d.equipe_nome ? esc(d.equipe_nome) + " (sem cadastro)" : "Escolha o promotor"}</option>${(prs || []).map((p) => `<option value="${p.id}" ${d.promotor_id === p.id ? "selected" : ""}>${esc(p.nome)}</option>`).join("")}</select></label>
       <label class="f" style="flex:0 1 110px">Cachê (R$)<input data-eqv="${i}" inputmode="decimal" value="${d.valor != null ? String(d.valor).replace(".", ",") : ""}" ${ed ? "" : "disabled"}></label>
@@ -1101,7 +1203,7 @@ function ligaImportarPlanilha(voltar) {
 
 /* ---------- USUÁRIOS ---------- */
 async function usuarios() {
-  if (!pode("gestor")) return painel();
+  if (!pode("gestor")) return abrir("inicio");
   const { data: { session } } = await sb.auth.getSession();
   const r = await C.fn("admin-usuarios", { acao: "listar" }, session.access_token);
   const { data: ac } = await sb.from("campo_acessos").select("*");
