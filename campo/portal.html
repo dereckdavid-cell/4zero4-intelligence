@@ -7,11 +7,11 @@
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Montserrat:wght@800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="campo.css">
 <style>
-header{background:var(--red);color:#fff;padding:16px max(4vw,16px);border-bottom:4px solid var(--gold);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
-header .logo{font:900 20px Montserrat,sans-serif}header .logo b{color:#F2D27A}
-header .sub{font-size:13px;color:#F8DADD}
+header{background:var(--red);color:var(--on-red);padding:16px max(4vw,16px);border-bottom:4px solid var(--gold);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+header .logo{font:900 20px Montserrat,sans-serif}header .logo b{color:var(--on-red-mut)}
+header .sub{font-size:13px;color:var(--on-red-mut)}
 main{max-width:1280px;margin:0 auto;padding:24px max(4vw,16px) 48px;display:grid;gap:18px}
-.eyebrow{color:var(--red);font-weight:700;font-size:13px;text-transform:uppercase}
+.eyebrow{color:var(--red-txt);font-weight:700;font-size:13px;text-transform:uppercase}
 .filtros{display:flex;gap:8px;flex-wrap:wrap}
 .filtros label{background:var(--gold2);border-radius:10px;padding:6px 10px;font-size:12px;font-weight:700;text-transform:uppercase;display:grid;gap:4px}
 .filtros select{border:1.5px solid var(--red);min-width:150px}
@@ -19,11 +19,11 @@ main{max-width:1280px;margin:0 auto;padding:24px max(4vw,16px) 48px;display:grid
 .gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
 .gal a{display:block;aspect-ratio:1;border-radius:8px;overflow:hidden;background:var(--line)}
 .gal img{width:100%;height:100%;object-fit:cover}
-.oc{border-bottom:1px solid #F1E8D0;padding:8px 0;font-size:14px}
+.oc{border-bottom:1px solid var(--line);padding:8px 0;font-size:14px}
 </style>
 </head>
 <body>
-<header><div><div class="logo">SEA <b>CAMPO</b></div><div class="sub" id="cli">Portal do cliente</div></div><div class="sub" id="upd"></div></header>
+<header><div style="display:flex;align-items:center;gap:14px"><span id="marca"></span><div><div class="logo" id="tit">SEA <b>CAMPO</b></div><div class="sub" id="cli">Portal do cliente</div></div></div><div class="sub" id="upd"></div></header>
 <main id="m"><p class="muted">Carregando…</p></main>
 <script src="config.js"></script>
 <script>
@@ -70,14 +70,14 @@ function render() {
   </section>
   <div class="cols">
     <div class="card"><div class="hd"><h2>Vendas e brindes por praça</h2><small>■ vendas &nbsp; <span style="color:var(--gold)">■</span> brindes</small></div><div class="bd">
-      ${prs.map(([uf, x]) => `<div class="bar"><b>${esc(uf)}</b><span style="display:grid;gap:3px"><i style="width:${x.v / mx * 100}%"></i><i class="g" style="width:${x.b / mx * 100}%"></i></span><span class="n" style="text-align:right">${n(x.v)} · <span style="color:var(--red)">${n(x.b)}</span></span></div>`).join("") || '<p class="muted">Sem ações realizadas no filtro.</p>'}
+      ${prs.map(([uf, x]) => `<div class="bar"><b>${esc(uf)}</b><span style="display:grid;gap:3px"><i style="width:${x.v / mx * 100}%"></i><i class="g" style="width:${x.b / mx * 100}%"></i></span><span class="n" style="text-align:right">${n(x.v)} · <span style="color:var(--red-txt)">${n(x.b)}</span></span></div>`).join("") || '<p class="muted">Sem ações realizadas no filtro.</p>'}
     </div></div>
     <div class="card"><div class="hd"><h2>Mix de produtos</h2></div><div class="bd">
       ${mix.map((s) => `<div class="bar" style="grid-template-columns:130px 1fr 80px"><span>${esc(s.nome)}</span><i style="width:${Math.max(1, s.qtd / mixT * 100)}%"></i><span class="n" style="text-align:right">${n(s.qtd)}</span></div>`).join("")}
       <p class="muted">Segue os filtros acima.</p>
     </div></div>
   </div>
-  ${f.pdv ? `<div class="card" style="border-color:var(--red)"><div class="hd" style="background:var(--red)"><h2>${esc(doPdv[0]?.pdv || "PDV")}</h2><small style="color:#fff">${esc(doPdv[0]?.endereco || "")}${doPdv[0]?.praca ? " · " + esc(doPdv[0].praca) : ""}</small></div><div class="bd" style="display:grid;gap:16px">
+  ${f.pdv ? `<div class="card" style="border-color:var(--red)"><div class="hd" style="background:var(--red);color:var(--on-red)"><h2>${esc(doPdv[0]?.pdv || "PDV")}</h2><small style="color:var(--on-red)">${esc(doPdv[0]?.endereco || "")}${doPdv[0]?.praca ? " · " + esc(doPdv[0].praca) : ""}</small></div><div class="bd" style="display:grid;gap:16px">
     ${doPdv.map((d) => `<div style="display:grid;gap:8px;border-bottom:1px solid var(--line);padding-bottom:14px">
       <div class="row" style="justify-content:space-between"><b>${esc(d.codigo)} · ${C.data(d.data)}${d.hora_inicio ? " · " + esc(d.hora_inicio.slice(0, 5)) : ""}</b><span class="chip ${d.status === "Realizada" ? "ok" : d.status === "Agendada" ? "" : "warn"}">${esc(d.status)}</span></div>
       <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">
@@ -161,10 +161,10 @@ function renderVisitas() {
   </section>
   <div class="card"><div class="hd"><h2>Diárias por pacote</h2><small>contrato inteiro, sem filtro</small></div><div class="scroll"><table><thead><tr><th>Pacote</th><th class="n">Contratado</th><th class="n">Agendado</th><th class="n">Realizado</th><th class="n">A realizar</th><th class="n">Canceladas</th><th class="n">Saldo</th><th style="width:30%">Uso do pacote</th></tr></thead><tbody>
     ${P.map((p) => `<tr><td><b>${esc(p.nome)}</b></td><td class="n">${n(p.contratado)}</td><td class="n">${n(p.agendado)}</td><td class="n">${n(p.realizado)}</td><td class="n">${n(p.a_realizar)}</td><td class="n">${n(p.cancelado)}</td>
-      <td class="n" style="${p.saldo < 0 ? "color:var(--red);font-weight:700" : ""}">${p.saldo < 0 ? n(-p.saldo) + " acima do contratado" : n(p.saldo)}</td>
+      <td class="n" style="${p.saldo < 0 ? "color:var(--red-txt);font-weight:700" : ""}">${p.saldo < 0 ? n(-p.saldo) + " acima do contratado" : n(p.saldo)}</td>
       <td><div style="background:var(--line);border-radius:6px;height:12px;overflow:hidden;display:flex"><i style="background:var(--red);width:${Math.min(100, pct(p.realizado, p.contratado || p.agendado))}%"></i><i style="background:var(--gold);width:${Math.max(0, Math.min(100, pct(p.agendado, p.contratado || p.agendado)) - Math.min(100, pct(p.realizado, p.contratado || p.agendado)))}%"></i></div><small class="muted">${pct(p.realizado, p.contratado)}% realizado · ${pct(p.agendado, p.contratado)}% agendado</small></td></tr>`).join("")}
   </tbody></table></div></div>
-  ${fv.emp ? `<div class="card" style="border-color:var(--red)"><div class="hd" style="background:var(--red)"><h2>${esc(daEmp[0]?.empresa || "Empresa")}</h2><small style="color:#fff">${esc(daEmp[0]?.endereco || "")}</small></div><div class="bd" style="display:grid;gap:14px">
+  ${fv.emp ? `<div class="card" style="border-color:var(--red)"><div class="hd" style="background:var(--red);color:var(--on-red)"><h2>${esc(daEmp[0]?.empresa || "Empresa")}</h2><small style="color:var(--on-red)">${esc(daEmp[0]?.endereco || "")}</small></div><div class="bd" style="display:grid;gap:14px">
     <section class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
       <div class="kpi"><span>Visitas</span><b>${n(daEmp.filter((v) => v.status === "Realizada").length)} / ${n(daEmp.length)}</b><small>realizadas / no filtro</small></div>
       <div class="kpi"><span>Diárias</span><b>${n(soma(daEmp.filter((v) => v.status === "Realizada"), "diarias"))}</b></div>
@@ -216,6 +216,11 @@ async function porEmp(id) {
   if (!token) { m.innerHTML = '<div class="card"><div class="bd">Link incompleto. Peça o link do portal à equipe da SEA.</div></div>'; return; }
   R = await C.fn("campo-portal", { token });
   if (R.erro) { m.innerHTML = `<div class="card"><div class="bd">${esc(R.erro)}</div></div>`; return; }
+  C.tema(R.job.tema);
+  if (R.job.tema && R.job.tema.logo_url) {
+    document.getElementById("marca").innerHTML = `<span style="display:inline-flex;background:#fff;border-radius:10px;padding:6px 10px"><img src="${esc(R.job.tema.logo_url)}" alt="${esc(R.job.cliente)}" style="height:36px;max-width:160px;object-fit:contain"></span>`;
+    document.getElementById("tit").innerHTML = `${esc(R.job.cliente)} <b>· SEA</b>`;
+  }
   document.getElementById("cli").textContent = `Portal do cliente · ${R.job.cliente}${R.job.marca && R.job.marca !== R.job.cliente ? " / " + R.job.marca : ""}`;
   document.getElementById("upd").textContent = "Atualizado em " + new Date(R.gerado_em).toLocaleString("pt-BR");
   R.modelo === "visitas" ? renderVisitas() : render();

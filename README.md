@@ -70,6 +70,8 @@ Financeiro: ao fim da ação, `campo_gerar_nf` cria uma solicitação de nota po
 
 Acompanhamento (`campo_v_processo`): etapa de cada promotor em cada ação — Convite enviado → Cadastro em análise → Sem diária → Em ação → Aguardando solicitação de NF → NF solicitada → NF em conferência → Concluído. A participação só conclui com a nota recebida e aprovada; a ação só aparece como concluída quando todos os promotores concluíram.
 
+Tela inicial **Clientes e ações**: um cartão por ação; ao abrir, o backoffice e o portal do cliente usam a identidade visual da marca (cor principal, destaque, fundo e logo em `campo_jobs.premissas.tema`, logo no bucket `campo`, pasta marcas/). Sem tema, vale o padrão SEA Campo.
+
 Modelos de operação (`campo_jobs.modelo`), escolhidos em cada ação:
 - **Vendas em bar / PDV** (`vendas_pdv`, ex.: Amstel): diárias por ponto, vendas por SKU e brinde pela mecânica.
 - **Visitas em empresas** (`visitas`, ex.: TotalPass): pacotes de diárias contratadas (`campo_pacotes`, saldo em `campo_v_pacotes`), visitas (`campo_visitas`) com equipe (cada pessoa é uma diária, então entra no app, no check-in e na nota fiscal), registro da visita pelo promotor (atendidos, cadastros no app, brindes por item, fotos, vídeo e relatório), estoque de brindes e materiais (`campo_itens`, `campo_itens_mov`), logística e km com taxa (`campo_logistica`) e orçamentos (`campo_orcamentos`). As premissas do cliente (tipos de visita, ações, funções, taxas) ficam em `campo_jobs.premissas`.

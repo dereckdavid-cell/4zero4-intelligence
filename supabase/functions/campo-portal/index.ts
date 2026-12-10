@@ -75,9 +75,13 @@ Deno.serve(async (req) => {
     const token = String(b.token || "");
     if (!/^[a-f0-9]{32}$/.test(token)) return json({ erro: "Link inválido." }, 404);
     const { data: job } = await db.from("campo_jobs")
-      .select("id,codigo,cliente,marca,nome,canal,mecanica,regra_qtd,brinde,inicio,fim,meta_brindes,status,modelo")
+      .select("id,codigo,cliente,marca,nome,canal,mecanica,regra_qtd,brinde,inicio,fim,meta_brindes,status,modelo,premissas")
       .eq("portal_token", token).maybeSingle();
     if (!job || job.status === "Cancelado") return json({ erro: "Link inválido ou desativado." }, 404);
+    // identidade visual da marca (cores e logo); as demais premissas são internas
+    const tema: any = { ...((job as any).premissas?.tema || {}) };
+    if (tema.logo) { const { data: u } = await db.storage.from("campo").createSignedUrl(tema.logo, 6 * 3600); tema.logo_url = u?.signedUrl || null; delete tema.logo; }
+    delete (job as any).premissas; (job as any).tema = tema;
 
     if (job.modelo === "visitas") return await portalVisitas(db, job, b);
 
