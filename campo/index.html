@@ -919,6 +919,8 @@ async function editarVisita(id) {
     id ? sb.from("campo_itens_mov").select("id,item_id,qtd,origem,obs").eq("visita_id", id) : { data: [] },
     sb.from("campo_pdvs").select("id,nome,endereco").order("nome").limit(2000),
   ]);
+  const conferencia = v.links?.conferencia_totalpass;
+  const camposConferencia = {"uniforme":"Possui uniforme?","manga_longa":"Camiseta manga longa","manga_curta":"Camiseta manga curta","mochila":"Está com mochila pirulito?","banner":"Está com banner?","toalha":"Está com toalha de mesa?","treinamento":"Recebeu treinamento?","games":"Quais games estão disponíveis?"};
   const qp = Object.fromEntries((vp || []).map((x) => [x.pacote_id, x.qtd]));
   const team = (eq || []).map((d) => ({ ...d }));
   const fotosIds = team.filter((d) => d.fotos).map((d) => d.id);
@@ -970,8 +972,16 @@ async function editarVisita(id) {
       ${urls.length ? `<div class="row">${urls.map((u, i) => u?.signedUrl ? `<a href="${esc(u.signedUrl)}" target="_blank" rel="noopener"><img src="${esc(u.signedUrl)}" alt="${esc(fts[i].tipo)}" style="width:90px;height:90px;object-fit:cover;border-radius:8px"></a>` : "").join("")}</div>` : ""}
       ${vurl ? `<video src="${esc(vurl)}" controls preload="metadata" style="max-width:360px;width:100%;border-radius:8px"></video>` : ""}
     </div></div>` : ""}
+    ${conferencia ? `<div class="card"><h2>Conferência TotalPass</h2><p>${esc(conferencia.status)}</p>${Object.entries(camposConferencia).map(([chave, rotulo]) => `<p><b>${esc(rotulo)}</b> ${esc(conferencia.respostas?.[chave] || "—")}</p>`).join("")}${/^https:\/\//.test(conferencia.pasta_fotos || "") ? `<a class="btn sec" href="${esc(conferencia.pasta_fotos)}" target="_blank" rel="noopener">Pasta de fotos ↗</a>` : ""}${ed && conferencia.status === "Em conferência" ? `<button class="btn" id="validar-conferencia">Validar conferência</button>` : ""}</div>` : ""}
     ${ed ? `<div class="row"><button class="btn red" id="vsave">Salvar visita</button>${id && v.origem !== "Planilha" && !team.some((d) => d.enviado_em) ? '<button class="btn min" id="vdel">Excluir visita</button>' : ""}</div>` : ""}`;
   $("#dlg").classList.remove("hidden"); $("#fx").onclick = fechar;
+  if ($("#validar-conferencia")) $("#validar-conferencia").onclick = async (event) => {
+    const botao = event.currentTarget;
+    botao.disabled = true;
+    const resultado = await sb.from("campo_visitas").update({ links: { ...v.links, conferencia_totalpass: { ...conferencia, status: "Validada", validada_em: new Date().toISOString() } } }).eq("id", id).eq("job_id", S.job).eq("links->conferencia_totalpass->>enviada_em", conferencia.enviada_em).select("id").single();
+    if (ok(resultado, "Conferência validada")) await editarVisita(id);
+    else botao.disabled = false;
+  };
   const ligaEquipe = () => {
     $("#veq").innerHTML = desenhaEquipe();
     $("#veq").querySelectorAll("[data-eqf]").forEach((s) => s.onchange = () => { team[s.dataset.eqf].funcao = s.value; });

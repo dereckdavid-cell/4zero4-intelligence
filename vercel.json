@@ -1,0 +1,17 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "",
+  "installCommand": "",
+  "outputDirectory": "campo",
+  "rewrites": [
+    {
+      "source": "/campo",
+      "destination": "/"
+    },
+    {
+      "source": "/campo/:path*",
+      "destination": "/:path*"
+    }
+  ]
+}

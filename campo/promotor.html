@@ -349,14 +349,21 @@ async function appPromotor(token) {
   function encerrarVisita() {
     const d = atual, v = visita(d); setDots(4, 4); sub.textContent = `Etapa 4 de 4 · Finalizar · ${v.empresa || d.codigo}`;
     let st = "Realizada"; const fotos = []; let video = null;
+    const conferencia = /total\s*pass/i.test(job(d).cliente || "") && /^(líder|lider|supervisor(a)?)$/i.test(d.funcao || "");
+    const respostas = {}; let pastaFotos = "";
     const desenha = () => {
       app.innerHTML = `<h1>Finalizar visita</h1><div class="muted">Último passo: diga como foi, mande fotos e, se tiver, o vídeo.</div><div style="font-weight:600;font-size:13px">Como foi a visita?</div>
         <div class="chips" style="grid-template-columns:repeat(3,1fr)">${["Realizada", "Cancelada", "Nova data"].map((x) => `<button data-st="${x}" class="${st === x ? "on" : ""}">${x}</button>`).join("")}</div>
         <label class="f">Ocorrências<textarea id="oc" placeholder="Ex.: RH mudou o local para o refeitório; fluxo maior no almoço">${esc(encerrarVisita._oc || "")}</textarea></label>
+        ${conferencia ? `<fieldset><legend>Conferência TotalPass</legend><p class="muted">Preencha o Forms da ação. Os campos abaixo são opcionais para a conferência no SEA Campo.</p><a class="btn sec" href="https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=yJ_PORfY6EqeNz29iSMgolwjsA0eOQFLl5lMWv_GKpxUMVdITDRROE5TTTBBQ1ZDNFBJRzNFRk9IVi4u" target="_blank" rel="noopener noreferrer">Abrir Microsoft Forms ↗</a>${Object.entries({"uniforme":"Possui uniforme?","manga_longa":"Camiseta manga longa","manga_curta":"Camiseta manga curta","mochila":"Está com mochila pirulito?","banner":"Está com banner?","toalha":"Está com toalha de mesa?","treinamento":"Recebeu treinamento?","games":"Quais games estão disponíveis?"}).map(([chave, rotulo]) => `<label class="f">${rotulo}<input data-conferencia="${chave}" maxlength="300" value="${esc(respostas[chave] || "")}"></label>`).join("")}<label class="f">Link da pasta de fotos<input id="pasta-fotos" type="url" maxlength="2000" value="${esc(pastaFotos)}"></label></fieldset>` : ""}
         <label class="doc ${fotos.length >= 2 ? "ok" : ""}"><span>Fotos da ação (mín. 2)</span><span>${fotos.length} foto(s) +</span><input type="file" accept="image/*" multiple id="ff"></label>
         <label class="doc ${video ? "ok" : ""}" id="lv"><span>Vídeo (opcional)</span><span id="sv">${video ? "✓ Vídeo enviado" : "+ Gravar ou escolher"}</span><input type="file" accept="video/*" capture="environment" id="fv"></label>
         <button class="btn red big" id="ir">Concluir e enviar visita</button><button class="btn sec" id="volta">← Voltar ao registro</button>`;
-      const keep = () => { encerrarVisita._oc = $("#oc").value; };
+      const keep = () => {
+        encerrarVisita._oc = $("#oc").value;
+        app.querySelectorAll("[data-conferencia]").forEach((input) => { respostas[input.dataset.conferencia] = input.value.trim(); });
+        pastaFotos = $("#pasta-fotos")?.value.trim() || "";
+      };
       app.querySelectorAll("[data-st]").forEach((b) => b.onclick = () => { keep(); st = b.dataset.st; desenha(); });
       $("#ff").onchange = async (e) => { keep(); for (const f of e.target.files) { if (fotos.length < 10) fotos.push(await C.arquivo(f, 1400)); } desenha(); };
       $("#fv").onchange = async (e) => {
@@ -375,11 +382,11 @@ async function appPromotor(token) {
       $("#ir").onclick = async () => {
         keep(); const btn = $("#ir"); btn.disabled = true; btn.textContent = "Enviando…";
         const corpo = registro._corpo ? registro._corpo() : {};
-        const r = await C.fn("campo-promotor", { acao: "encerrar", token, diaria_id: d.id, status: st, ocorrencia: encerrarVisita._oc, fotos, video, ...corpo });
+        const r = await C.fn("campo-promotor", { acao: "encerrar", token, diaria_id: d.id, status: st, ocorrencia: encerrarVisita._oc, fotos, video, conferencia: conferencia ? respostas : undefined, pasta_fotos: pastaFotos, ...corpo });
         if (r.erro) { btn.disabled = false; btn.textContent = "Concluir e enviar visita"; return toast(r.erro, true); }
         delete lanc[d.id]; salvaLocal(); encerrarVisita._oc = "";
         await carregar();
-        app.innerHTML = `<h1>Visita enviada!</h1><div class="box">✓ Check-in<br>✓ Atendidos, cadastros e brindes<br>✓ Fotos${video ? ", vídeo" : ""} e relatório</div><p>${esc(v.empresa || "")} foi registrada e já aparece para a SEA e para o cliente. Obrigado!</p><button class="btn big" id="ag">Voltar às minhas ações</button>`;
+        app.innerHTML = `<h1>Visita enviada!</h1><div class="box">✓ Check-in<br>✓ Atendidos, cadastros e brindes<br>✓ Fotos${video ? ", vídeo" : ""} e relatório</div><p>${esc(v.empresa || "")} ${conferencia && (pastaFotos || Object.values(respostas).some(Boolean)) ? "foi enviada para conferência da SEA." : "foi registrada. Obrigado!"}</p><button class="btn big" id="ag">Voltar às minhas ações</button>`;
         $("#ag").onclick = agenda; setDots(4, 4); sub.textContent = "Visita concluída";
       };
     };
