@@ -48,3 +48,4 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--hover)}
 .doc input{display:none}
 
 .escuro{color-scheme:dark}.escuro .muted{color:var(--mut)}
+.spin{width:16px;height:16px;border:2px solid var(--line);border-top-color:var(--red-txt);border-radius:50%;display:inline-block;animation:gira .8s linear infinite}@keyframes gira{to{transform:rotate(360deg)}}
