@@ -58,7 +58,8 @@ Acompanhamento de ações em PDV, no mesmo Supabase e com os mesmos usuários.
 | Backoffice (login do sistema) | `campo/index.html` |
 | Cadastro do promotor (`?c=` convite) e app do promotor (`?t=` link pessoal) | `campo/promotor.html` |
 | Portal do cliente, somente leitura (`?p=` link do job) | `campo/portal.html` |
-| Banco | `supabase/migrations/007` a `012` (tabelas `campo_*`) |
+| Banco | `supabase/migrations/007` a `013` (tabelas `campo_*`) |
+| Leitura de planilha .xlsx no navegador (importação do cronograma do cliente) | `campo/planilha.js` |
 | Funções públicas | `campo-cadastro-promotor`, `campo-promotor`, `campo-portal` |
 
 Acesso ao módulo por nível em `campo_acessos`: **gestor** (admin entra automático), **operador** (diárias, convites, aprovação de promotores, lançamentos), **financeiro** (notas fiscais e pagamentos; perfil "financeiro" do sistema entra automático) e **leitura**. Sem nível, o usuário não entra no Campo.
@@ -68,6 +69,11 @@ Cadastro do promotor: nome completo, CPF, data de nascimento (18+), WhatsApp, e-
 Financeiro: ao fim da ação, `campo_gerar_nf` cria uma solicitação de nota por promotor (diárias realizadas × valor da diária) com período de emissão. O promotor envia a nota (PDF) pelo próprio link; o financeiro aprova, recusa com motivo ou marca como paga. Previsão de pagamento pela data de emissão: 1–7 → dia 21, 8–14 → dia 28, 15–20 → dia 14 do mês seguinte.
 
 Acompanhamento (`campo_v_processo`): etapa de cada promotor em cada ação — Convite enviado → Cadastro em análise → Sem diária → Em ação → Aguardando solicitação de NF → NF solicitada → NF em conferência → Concluído. A participação só conclui com a nota recebida e aprovada; a ação só aparece como concluída quando todos os promotores concluíram.
+
+Modelos de operação (`campo_jobs.modelo`), escolhidos em cada ação:
+- **Vendas em bar / PDV** (`vendas_pdv`, ex.: Amstel): diárias por ponto, vendas por SKU e brinde pela mecânica.
+- **Visitas em empresas** (`visitas`, ex.: TotalPass): pacotes de diárias contratadas (`campo_pacotes`, saldo em `campo_v_pacotes`), visitas (`campo_visitas`) com equipe (cada pessoa é uma diária, então entra no app, no check-in e na nota fiscal), registro da visita pelo promotor (atendidos, cadastros no app, brindes por item, fotos, vídeo e relatório), estoque de brindes e materiais (`campo_itens`, `campo_itens_mov`), logística e km com taxa (`campo_logistica`) e orçamentos (`campo_orcamentos`). As premissas do cliente (tipos de visita, ações, funções, taxas) ficam em `campo_jobs.premissas`.
+- Importação: em Ações (jobs), a planilha do cliente é lida no navegador (`planilha.js`) e enviada para `campo_importar_planilha`, que atualiza sem duplicar (chave por empresa, data e horário). Dados pessoais da equipe (CPF, RG, endereço) não são importados, e planilhas com dados de clientes não entram no repositório.
 
 Regras no banco: total de vendas calculado pelos SKUs; brindes entregues limitados ao saldo (saldo inicial + reposições); uma diária por PDV e data; alertas automáticos na visão `campo_v_diarias` (duplicidade, brindes acima da mecânica, reposição a confirmar, sem promotor, sem lançamento, data a confirmar). Fotos e documentos no bucket privado `campo`.
 

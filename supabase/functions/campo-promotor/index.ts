@@ -1,5 +1,5 @@
 // App do promotor (sem senha): link pessoal ?t=TOKEN, liberado só para promotor Aprovado.
-// Ações: agenda · checkin · lancar · encerrar
+// Ações: agenda · checkin · lancar · encerrar (bares) · registrar · video_url (visitas em empresas)
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const cors = {
@@ -13,6 +13,9 @@ const adm = () => createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPA
 const txt = (s: unknown, n = 2000) => String(s ?? "").trim().slice(0, n);
 const MIMES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic", "image/heif": "heif" };
 const FINAIS = ["Realizada", "Bar fechado", "Sem produto", "Remarcada"];
+// visitas em empresas: status da visita -> status da diária
+const FIM_VISITA: Record<string, string> = { "Realizada": "Realizada", "Cancelada": "Cancelada", "Nova data": "Remarcada" };
+const VIDEOS: Record<string, string> = { "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm", "video/3gpp": "3gp" };
 
 function b64bytes(b64: string) {
   const bin = atob(b64.replace(/^data:[^,]+,/, ""));
@@ -84,17 +87,58 @@ Deno.serve(async (req) => {
       const { data: ds } = await db.from("campo_v_diarias").select("*").eq("promotor_id", pr.id)
         .or(`data.gte.${desde},data.is.null,enviado_em.is.null`).order("data", { ascending: true }).limit(60);
       const jobs = [...new Set((ds || []).map((d: any) => d.job_id))];
-      const { data: js } = jobs.length ? await db.from("campo_jobs").select("id,nome,marca,mecanica,regra_qtd,brinde").in("id", jobs) : { data: [] };
+      const { data: js } = jobs.length ? await db.from("campo_jobs").select("id,nome,cliente,marca,mecanica,regra_qtd,brinde,modelo").in("id", jobs) : { data: [] };
+      const vids = [...new Set((ds || []).map((d: any) => d.visita_id).filter(Boolean))];
+      const { data: visitas } = vids.length ? await db.from("campo_v_visitas")
+        .select("id,codigo,job_id,empresa,endereco,cidade,regional,data,horario,status,acao,tipo,tema,responsavel,contato,funcionarios,obs,atendidos,cadastros,relatorio,video,equipe")
+        .in("id", vids) : { data: [] };
+      const jv = [...new Set((visitas || []).map((v: any) => v.job_id))];
+      const { data: itens } = jv.length ? await db.from("campo_itens").select("id,job_id,nome,grupo,ordem").in("job_id", jv).or("grupo.is.null,grupo.neq.Material").order("ordem") : { data: [] };
+      const { data: saidas } = vids.length ? await db.from("campo_itens_mov").select("visita_id,item_id,qtd").in("visita_id", vids).eq("tipo", "Saída").eq("origem", "App") : { data: [] };
       const { data: sk } = jobs.length ? await db.from("campo_skus").select("id,job_id,nome,conta_brinde,ordem").in("job_id", jobs).order("ordem") : { data: [] };
       const ids = (ds || []).map((d: any) => d.id);
       const { data: vs } = ids.length ? await db.from("campo_vendas").select("diaria_id,sku_id,qtd").in("diaria_id", ids) : { data: [] };
-      return json({ promotor: { nome: pr.nome, cnpj: pr.cnpj_num }, diarias: ds || [], jobs: js || [], skus: sk || [], vendas: vs || [], notas: (b as any)._notas || [], tomador: (b as any)._tomador || {} });
+      return json({ promotor: { nome: pr.nome, cnpj: pr.cnpj_num }, diarias: ds || [], jobs: js || [], skus: sk || [], vendas: vs || [],
+        visitas: visitas || [], itens: itens || [], saidas: saidas || [], notas: (b as any)._notas || [], tomador: (b as any)._tomador || {} });
     }
 
     if (pr.status !== "Aprovado") return json({ erro: "Seu acesso às ações está inativo. Fale com a equipe da SEA." }, 403);
     const d = await minha(txt(b.diaria_id, 40));
     if (!d) return json({ erro: "Ação não encontrada na sua agenda." }, 404);
     if (d.enviado_em) return json({ erro: "Esta ação já foi enviada. Para corrigir, fale com o backoffice." }, 409);
+
+    // ----- visitas em empresas -----
+    const salvarRegistro = async () => {
+      const num = (v: unknown) => (v === "" || v == null || !Number.isFinite(Number(v)) ? null : Math.max(0, Math.min(1_000_000, Math.floor(Number(v)))));
+      const upd: Record<string, unknown> = {};
+      if ("atendidos" in b) upd.atendidos = num(b.atendidos);
+      if ("cadastros" in b) upd.cadastros = num(b.cadastros);
+      if ("relatorio" in b) upd.relatorio = txt(b.relatorio, 4000) || null;
+      if (Object.keys(upd).length) await db.from("campo_visitas").update(upd).eq("id", d.visita_id);
+      if (Array.isArray(b.brindes)) {
+        const { data: its } = await db.from("campo_itens").select("id").eq("job_id", d.job_id);
+        const ok = new Set((its || []).map((i: any) => i.id));
+        await db.from("campo_itens_mov").delete().eq("visita_id", d.visita_id).eq("tipo", "Saída").eq("origem", "App");
+        const linhas = b.brindes.filter((x: any) => ok.has(x.item_id) && Math.floor(Number(x.qtd)) > 0)
+          .map((x: any) => ({ job_id: d.job_id, item_id: x.item_id, visita_id: d.visita_id, tipo: "Saída", qtd: -Math.min(100000, Math.floor(Number(x.qtd))), local: "SEA SP", origem: "App", obs: `Lançado por ${pr.nome}` }));
+        if (linhas.length) { const { error } = await db.from("campo_itens_mov").insert(linhas); if (error) throw error; }
+      }
+    };
+    if (b.acao === "registrar") {
+      if (!d.visita_id) return json({ erro: "Esta diária não é de visita." }, 400);
+      await salvarRegistro();
+      return json({ ok: true });
+    }
+    if (b.acao === "video_url") {
+      if (!d.visita_id) return json({ erro: "Esta diária não é de visita." }, 400);
+      const ext = VIDEOS[String(b.mime || "")];
+      if (!ext) return json({ erro: "Envie o vídeo em MP4 ou MOV." }, 400);
+      if (Number(b.tamanho) > 50 * 1024 * 1024) return json({ erro: "Vídeo maior que 50 MB. Grave um trecho menor (até 1 minuto)." }, 400);
+      const path = `visitas/${d.visita_id}/video-${Date.now()}.${ext}`;
+      const { data, error } = await db.storage.from("campo").createSignedUploadUrl(path);
+      if (error) throw error;
+      return json({ path, url: data.signedUrl });
+    }
 
     if (b.acao === "checkin") {
       const lat = Number(b.lat), lng = Number(b.lng);
@@ -139,9 +183,32 @@ Deno.serve(async (req) => {
     }
 
     if (b.acao === "encerrar") {
+      const { data: ck } = await db.from("campo_checkins").select("diaria_id").eq("diaria_id", d.id).maybeSingle();
+      if (d.visita_id) {
+        const stv = FIM_VISITA[String(b.status)] ? String(b.status) : null;
+        if (!stv) return json({ erro: "Escolha como foi a visita." }, 400);
+        if (stv === "Realizada" && !ck) return json({ erro: "Faça o check-in antes de encerrar." }, 400);
+        const fotosV: any[] = Array.isArray(b.fotos) ? b.fotos.slice(0, 10) : [];
+        if (stv === "Realizada" && fotosV.length < 2) return json({ erro: "Envie pelo menos 2 fotos da ação." }, 400);
+        if (stv === "Realizada" && !(Number(b.atendidos) >= 0 && String(b.atendidos ?? "") !== "")) return json({ erro: "Informe quantas pessoas foram atendidas." }, 400);
+        await salvarRegistro();
+        for (const f of fotosV) {
+          if (!MIMES[f.mime]) continue;
+          const path = `diarias/${d.id}/ativacao-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${MIMES[f.mime]}`;
+          const { error } = await db.storage.from("campo").upload(path, b64bytes(f.b64), { contentType: f.mime });
+          if (error) throw error;
+          await db.from("campo_fotos").insert({ diaria_id: d.id, tipo: "Ativação", arquivo: path });
+        }
+        const video = txt(b.video, 300);
+        const updV: Record<string, unknown> = { registrado_em: new Date().toISOString(), status: stv };
+        if (video && video.startsWith(`visitas/${d.visita_id}/`)) updV.video = video;
+        if (txt(b.ocorrencia)) await db.from("campo_ocorrencias").insert({ diaria_id: d.id, tipo: txt(b.ocorrencia_tipo, 60) || "Relato do promotor", texto: txt(b.ocorrencia) });
+        await db.from("campo_diarias").update({ status: FIM_VISITA[stv], enviado_em: new Date().toISOString() }).eq("id", d.id);
+        await db.from("campo_visitas").update(updV).eq("id", d.visita_id);
+        return json({ ok: true });
+      }
       const st = FINAIS.includes(b.status) ? b.status : null;
       if (!st) return json({ erro: "Escolha como foi a ação." }, 400);
-      const { data: ck } = await db.from("campo_checkins").select("diaria_id").eq("diaria_id", d.id).maybeSingle();
       if (st === "Realizada" && !ck) return json({ erro: "Faça o check-in antes de encerrar." }, 400);
       const fotos: any[] = Array.isArray(b.fotos) ? b.fotos.slice(0, 8) : [];
       if (st === "Realizada" && fotos.length < 3) return json({ erro: "Envie pelo menos 3 fotos da ativação." }, 400);
