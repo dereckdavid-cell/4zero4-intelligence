@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TotalPass · Demonstração SEA Campo</title>
+<style>
+:root{color-scheme:dark;--green:#26d07c;--line:#314038;--muted:#becbc3}*{box-sizing:border-box}body{margin:0;background:#101612;color:#f4faf6;font:1rem/1.55 system-ui,sans-serif}main{max-width:960px;margin:auto;padding:40px 20px}h1{font-size:clamp(2rem,5vw,3.5rem);line-height:1.08;margin:.2em 0}.marca{color:var(--green);font-weight:800}p{margin:.6em 0;color:var(--muted)}a{color:var(--green)}section,aside{border:1px solid var(--line);border-radius:16px;padding:22px;margin-top:20px;background:#17211b}h2{margin:0 0 .5em;font-size:1.3rem}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:12px}.card{padding:14px;border:1px solid var(--line);border-radius:10px}.card b{display:block;font-size:1.65rem;color:var(--green)}small{color:var(--muted)}table{width:100%;border-collapse:collapse;text-align:left}th,td{padding:8px;border-bottom:1px solid var(--line)}details{padding:10px 0}summary{cursor:pointer;font-weight:700}
+[hidden]{display:none!important}input[type=search]{width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;background:#101612;color:#f4faf6;font:inherit}label{display:block;font-weight:700;margin-bottom:6px}.evidencias{margin-top:12px;padding:14px;border:1px solid var(--line);border-radius:10px}.tag{display:inline-block;padding:2px 10px;border-radius:99px;font-size:.8rem;font-weight:700;border:1px solid var(--line)}.tag.ok{background:#10301f;color:#6fe3a6;border-color:#1d5c3a}.tag.warn{background:#3a2e10;color:#ffd98a;border-color:#6b5420}.tag.no{background:#2a2a2a;color:#ddd}
+select{width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;background:#101612;color:#f4faf6;font:inherit}.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px;margin-top:14px}.bloco{border:1px solid var(--line);border-radius:10px;padding:14px}.bloco h3{margin:0 0 8px;font-size:1rem;color:var(--green)}.lk{display:inline-block;margin:4px 6px 0 0;padding:6px 12px;border:1px solid var(--line);border-radius:8px;color:var(--muted);font-size:.85rem}.btn{background:var(--green);color:#06140c;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:800;cursor:pointer;margin:6px 8px 0 0}.btn.sec{background:transparent;color:var(--green);border:1px solid var(--green)}.btn:disabled{opacity:.45;cursor:default}.linha{display:flex;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}.linha:last-child{border:0}.linha b{min-width:9.5rem;color:#f4faf6;font-weight:600}ol.tl{margin:8px 0 0;padding-left:1.2rem}ol.tl li{margin:4px 0;color:var(--muted)}ol.tl li.feito{color:#f4faf6}</style></head><body><main><header><div class="marca">SEA Campo · TotalPass</div><h1>Respostas do Forms</h1><p>Demonstração com dados consolidados de 4 a 9 de março de 2026.</p><a href="https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=yJ_PORfY6EqeNz29iSMgolwjsA0eOQFLl5lMWv_GKpxUMVdITDRROE5TTTBBQ1ZDNFBJRzNFRk9IVi4u" target="_blank" rel="noopener noreferrer">Abrir o Microsoft Forms original ↗</a></header><section aria-label="Pesquisa"><label for="busca">Pesquisar na prévia</label><input type="search" id="busca" placeholder="Ex.: uniforme, SPC ou fotos" autocomplete="off"><p id="resultado" role="status"></p></section>
+<section><h2>Conferência da equipe de campo</h2><p>30 respostas da planilha TOTALPASS.xlsx. Os números abaixo contam respostas afirmativas.</p><div class="cards"><article class="card"><span>Uniforme</span><b>24 de 30</b></article><article class="card"><span>Treinamento</span><b>27 de 30</b><small>3 sem resposta</small></article><article class="card"><span>Mochila pirulito</span><b>9 de 30</b></article><article class="card"><span>Banner</span><b>8 de 30</b><small>3 sem resposta</small></article><article class="card"><span>Toalha de mesa</span><b>5 de 30</b><small>3 sem resposta</small></article><article class="card"><span>Games disponíveis</span><b>3 de 30</b><small>3 sem resposta</small></article></div></section>
+<section><h2>Respostas por praça</h2><table><thead><tr><th scope="col">Praça</th><th scope="col">Respostas</th></tr></thead><tbody><tr><th scope="row">MG</th><td>5</td></tr><tr><th scope="row">PE</th><td>2</td></tr><tr><th scope="row">RJ</th><td>4</td></tr><tr><th scope="row">SPC</th><td>17</td></tr><tr><th scope="row">SPI</th><td>2</td></tr></tbody></table></section>
+<section id="ficha"><h2>Ficha da visita · simulação</h2>
+<p>Como o SEA Campo junta, numa mesma tela, a visita do cronograma, as evidências já vinculadas e a resposta do Forms. <b>Dados fictícios.</b> Nada aqui grava no SEA Campo, na planilha ou no Forms.</p>
+<label for="selvis">Escolha a visita</label><select id="selvis"></select>
+<div id="fichaconteudo"></div>
+</section>
+<section><h2>Como o cruzamento com o Forms funciona</h2>
+<div class="cards">
+<article class="card"><span>Vínculo confiável</span><b style="font-size:1.1rem">Código da visita</b><small>O Forms traz o código (ex.: V90101). A resposta entra direto na ficha.</small></article>
+<article class="card"><span>Vínculo provável</span><b style="font-size:1.1rem">Data + praça + líder</b><small>Aparece como sugestão. A SEA confirma antes de juntar.</small></article>
+<article class="card"><span>Sem vínculo</span><b style="font-size:1.1rem">Nenhum dado bate</b><small>A visita mostra "sem resposta do Forms" e fica na lista de pendências.</small></article>
+</div>
+<p>Para o vínculo confiável, basta incluir no Forms uma pergunta obrigatória com o <b>código da visita</b>, que o promotor já vê no app.</p>
+</section>
+<section><h2>Fotos das ações realizadas</h2><p>O cronograma importado da TotalPass tem 200 visitas realizadas com pelo menos um link de foto. No Portal do Cliente, selecione a empresa para ver os links de cada visita: Check-in, Foto 1, Foto 2 ou Foto 3, conforme o registro.</p><a href="https://dereckdavid-cell.github.io/4zero4-intelligence/campo/" target="_blank" rel="noopener noreferrer">Abrir SEA Campo para consultar uma visita ↗</a></section><section><h2>Selecionar diária e promotor</h2><p>Em TotalPass → Visitas, abra uma visita agendada. Na equipe, selecione a função e uma pessoa cadastrada. Depois de salvar, use o botão Link da pessoa. O promotor vê as ações atribuídas em Minhas ações.</p></section><aside><h2>Origem e atualização</h2><p>Microsoft Forms → planilha TOTALPASS.xlsx → painel demonstrativo. Esta prévia usa uma cópia dos totais para apresentar o fluxo. O Forms continua recebendo os preenchimentos. O painel tem somente dados agregados.</p></aside></main><script>
+const busca = document.querySelector("#busca");
+const resultado = document.querySelector("#resultado");
+const secoes = [
+  { titulo: "Conferência da equipe de campo", seletor: ".card" },
+  { titulo: "Respostas por praça", seletor: "tbody tr" },
+  { titulo: "Fotos das ações realizadas", seletor: "p, a" },
+  { titulo: "Selecionar diária e promotor", seletor: "p" }
+].map(({ titulo, seletor }) => {
+  const secao = Array.from(document.querySelectorAll("section")).find((el) => el.querySelector("h2")?.textContent === titulo);
+  return { secao, itens: Array.from(secao.querySelectorAll(seletor)) };
+});
+const normalizar = (texto) => texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+busca.addEventListener("input", () => {
+  const termos = normalizar(busca.value).split(/\s+/).filter(Boolean);
+  let total = 0;
+  for (const { secao, itens } of secoes) {
+    let visiveis = 0;
+    for (const item of itens) {
+      const texto = normalizar(item.textContent);
+      item.hidden = !termos.every((termo) => texto.includes(termo));
+      if (!item.hidden) visiveis++;
+    }
+    secao.hidden = visiveis === 0;
+    total += visiveis;
+  }
+  resultado.textContent = termos.length ? (total ? total + (total === 1 ? " resultado" : " resultados") : "Nenhum resultado. Tente outro termo.") : "";
+});
+
+// ---------- Ficha da visita (simulação, dados fictícios) ----------
+const SUPERVISOR = "Carla Mendes (supervisora fictícia)";
+const VISITAS = [
+  { codigo: "V90101", empresa: "Empresa Exemplo Alfa", praca: "SPC", cidade: "São Paulo", data: "04/03/2026", horario: "10h às 16h", status: "Realizada", tipo: "Implantação",
+    equipe: [["Líder", "Ana Souza"], ["Promotor", "Bruno Lima"]], atendidos: 132, cadastros: 41, brindes: 38,
+    evidencias: ["Check-in", "Foto 1", "Foto 2", "Foto 3"],
+    forms: { vinculo: "confiavel", por: "código V90101 informado no Forms", respostas: { "Possui uniforme?": "Sim", "Recebeu treinamento?": "Sim", "Está com mochila pirulito?": "Sim", "Está com banner?": "Sim", "Está com toalha de mesa?": "Não", "Quais games estão disponíveis?": "Roleta, desafio da embaixadinha" } } },
+  { codigo: "V90102", empresa: "Empresa Exemplo Beta", praca: "MG", cidade: "Belo Horizonte", data: "05/03/2026", horario: "11h às 15h", status: "Realizada", tipo: "Engajamento",
+    equipe: [["Líder", "Diego Rocha"], ["Promotor", "Elisa Martins"]], atendidos: 88, cadastros: 19, brindes: 22,
+    evidencias: ["Check-in", "Foto 1"],
+    forms: { vinculo: "provavel", por: "mesma data, praça MG e nome do líder; o Forms não tem o código", respostas: { "Possui uniforme?": "Sim", "Recebeu treinamento?": "Sim", "Está com mochila pirulito?": "Não", "Está com banner?": "Sim", "Está com toalha de mesa?": "Não", "Quais games estão disponíveis?": "—" } } },
+  { codigo: "V90103", empresa: "Empresa Exemplo Gama", praca: "RJ", cidade: "Rio de Janeiro", data: "06/03/2026", horario: "10h às 16h", status: "Realizada", tipo: "Ramp up",
+    equipe: [["Líder", "Fábio Nunes"], ["Promotor", "Gabriela Alves"]], atendidos: 61, cadastros: 12, brindes: 15,
+    evidencias: ["Foto 1", "Foto 2"], forms: null },
+  { codigo: "V90104", empresa: "Empresa Exemplo Delta", praca: "SPC", cidade: "São Paulo", data: "16/12/2026", horario: "10h às 16h", status: "Agendada", tipo: "Reimplantação",
+    equipe: [["Promotor", "Heitor Prado"]], evidencias: [], forms: null },
+];
+const estado = {};
+const sel = document.querySelector("#selvis"), box = document.querySelector("#fichaconteudo");
+const e = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+sel.innerHTML = VISITAS.map((v, i) => `<option value="${i}">${v.codigo} · ${e(v.empresa)} (${v.praca}) · ${v.data} · ${v.status}</option>`).join("");
+const tagForms = (f) => !f ? '<span class="tag no">Sem resposta do Forms</span>' : f.vinculo === "confiavel" ? '<span class="tag ok">Vínculo confiável</span>' : '<span class="tag warn">Vínculo provável · confirmar</span>';
+function desenhar() {
+  const v = VISITAS[sel.value], st = (estado[v.codigo] ||= { confirmado: v.forms?.vinculo === "confiavel", passos: [] });
+  const juntar = v.forms && st.confirmado;
+  const lider = v.equipe.find(([f]) => f === "Líder");
+  box.innerHTML = `<div class="grid2">
+    <div class="bloco"><h3>Visita (cronograma)</h3>
+      <div class="linha"><b>Código</b>${v.codigo}</div><div class="linha"><b>Empresa</b>${e(v.empresa)}</div>
+      <div class="linha"><b>Praça</b>${v.praca} · ${e(v.cidade)}</div><div class="linha"><b>Data</b>${v.data} · ${v.horario}</div>
+      <div class="linha"><b>Tipo</b>${v.tipo}</div><div class="linha"><b>Situação</b><span class="tag ${v.status === "Realizada" ? "ok" : "no"}">${v.status}</span></div>
+      <div class="linha"><b>Equipe</b><span>${v.equipe.map(([f, n]) => `${e(n)} <small>(${f})</small>`).join("<br>")}</span></div>
+      ${v.atendidos != null ? `<div class="linha"><b>Resultado</b>${v.atendidos} atendidos · ${v.cadastros} cadastros · ${v.brindes} brindes</div>` : ""}
+      <p><small>A função de cada pessoa é definida no SEA Campo em Visitas › abrir a visita › Equipe › Função.</small></p></div>
+    <div class="bloco"><h3>Evidências vinculadas</h3>
+      ${v.evidencias.length ? v.evidencias.map((x) => `<span class="lk" title="Exemplo: no sistema abre o link da pasta">${x} ↗</span>`).join("") + "<p><small>No sistema real, cada botão abre o link já registrado no cronograma.</small></p>" : '<p>Nenhuma evidência ainda. Visita agendada.</p>'}</div>
+    <div class="bloco"><h3>Resposta do Forms</h3>${tagForms(v.forms)}
+      ${v.forms ? `<p><small>Vínculo por ${e(v.forms.por)}.</small></p>
+        ${v.forms.vinculo === "provavel" && !st.confirmado ? '<p>A resposta ainda <b>não</b> foi juntada à visita.</p><button class="btn sec" id="conf">Confirmar que é desta visita</button>' : ""}
+        ${juntar ? Object.entries(v.forms.respostas).map(([k, r]) => `<div class="linha"><b>${e(k)}</b>${e(r)}</div>`).join("") : ""}`
+        : `<p>${v.status === "Realizada" ? "Nenhuma resposta do Forms bate com esta visita. Ela fica na lista de pendências da SEA." : "O Forms é preenchido no dia da ação."}</p>`}</div>
+    <div class="bloco"><h3>Envio ao supervisor · simulação</h3>
+      <p>Supervisor: <b>${SUPERVISOR}</b>${lider ? `<br>Líder da visita: ${e(lider[1])}` : ""}</p>
+      <ol class="tl">${["Ficha montada no SEA Campo", "Link de conferência enviado ao supervisor", "Supervisor validou ou pediu ajuste"].map((p, i) => `<li class="${st.passos.length > i ? "feito" : ""}">${st.passos.length > i ? "✓ " : ""}${p}${st.passos[i] ? ` <small>· ${st.passos[i]}</small>` : ""}</li>`).join("")}</ol>
+      ${v.status !== "Realizada" ? "<p><small>Disponível depois que a visita for realizada.</small></p>"
+        : st.passos.length === 0 ? '<button class="btn" id="montar">Montar ficha</button>'
+        : st.passos.length === 1 ? `<button class="btn" id="enviar" ${v.forms && !st.confirmado ? "disabled" : ""}>Enviar ao supervisor (simulação)</button>${v.forms && !st.confirmado ? "<p><small>Confirme a resposta do Forms antes de enviar.</small></p>" : ""}`
+        : st.passos.length === 2 ? '<button class="btn" id="validar">Validar (como supervisor)</button><button class="btn sec" id="ajuste">Pedir ajuste</button>'
+        : '<button class="btn sec" id="reini">Recomeçar simulação</button>'}
+      <p><small>Nada é enviado de verdade. Hoje o link é compartilhado manualmente.</small></p></div>
+  </div>`;
+  const hora = () => new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  const on = (id, fn) => { const b = document.getElementById(id); if (b) b.onclick = () => { fn(); desenhar(); }; };
+  on("conf", () => { st.confirmado = true; });
+  on("montar", () => st.passos.push(hora()));
+  on("enviar", () => st.passos.push(hora() + " · simulado"));
+  on("validar", () => st.passos.push("validada às " + hora()));
+  on("ajuste", () => st.passos.push("ajuste pedido às " + hora()));
+  on("reini", () => { estado[v.codigo] = null; });
+}
+sel.onchange = desenhar; desenhar();
+</script></body></html>
