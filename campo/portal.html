@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Portal do cliente · SEA</title>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Montserrat:wght@800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="campo.css?v=20261210c">
+<link rel="stylesheet" href="campo.css?v=20261210d">
 <style>
 header{background:var(--lat);color:var(--on-lat);padding:16px max(4vw,16px);border-bottom:4px solid var(--gold);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
 header .logo{font:900 20px Montserrat,sans-serif}header .logo b{color:var(--on-lat-mut)}
@@ -21,11 +21,23 @@ main{max-width:1280px;margin:0 auto;padding:24px max(4vw,16px) 48px;display:grid
 .gal img{width:100%;height:100%;object-fit:cover}
 .oc{border-bottom:1px solid var(--line);padding:8px 0;font-size:14px}
 </style>
+<script src="config.js?v=20261210d"></script>
+<script>
+// antes de desenhar: tema da última visita a este portal, ou o padrão SEA
+(() => {
+  const tk = new URLSearchParams(location.search).get("p") || "";
+  let t = null; try { t = JSON.parse(localStorage.getItem("campo_tema_" + tk) || "null"); } catch (e) {}
+  window.CAMPO.tema(t && t.primaria ? t : window.CAMPO.TEMA_SEA);
+  window.__temaCache = !!(t && t.primaria);
+})();
+</script>
 </head>
 <body>
 <header><div style="display:flex;align-items:center;gap:14px"><span id="marca"></span><div><div class="logo" id="tit">SEA <b>CAMPO</b></div><div class="sub" id="cli">Portal do cliente</div></div></div><div class="sub" id="upd"></div></header>
-<main id="m"><p class="muted">Carregando…</p></main>
-<script src="config.js?v=20261210c"></script>
+<main id="m"><p class="muted" style="display:flex;align-items:center;gap:10px"><span class="spin"></span>Carregando o painel…</p></main>
+<script>
+if (!window.__temaCache) document.getElementById("tit").innerHTML = '<img src="../assets/logo-sea.png?v=20261210d" alt="SEA" style="height:30px;display:block"><b style="font:800 11px Montserrat,sans-serif;letter-spacing:3px">CAMPO</b>';
+</script>
 <script>
 {
 const C = window.CAMPO, esc = C.esc, n = C.n;
@@ -218,6 +230,8 @@ async function porEmp(id) {
   if (R.erro) { m.innerHTML = `<div class="card"><div class="bd">${esc(R.erro)}</div></div>`; return; }
   const tm = R.job.tema && R.job.tema.primaria ? R.job.tema : { ...(C.temaAuto?.(R.job) || {}), ...(R.job.tema || {}) };
   C.tema?.(tm);
+  try { localStorage.setItem("campo_tema_" + token, JSON.stringify({ primaria: tm.primaria, destaque: tm.destaque, fundo: tm.fundo, lateral: tm.lateral })); } catch (e) {}
+  if (!(R.job.tema && R.job.tema.logo_url)) document.getElementById("tit").innerHTML = 'SEA <b>CAMPO</b>';
   if (R.job.tema && R.job.tema.logo_url) {
     document.getElementById("marca").innerHTML = `<span style="display:inline-flex;background:#fff;border-radius:10px;padding:6px 10px"><img src="${esc(R.job.tema.logo_url)}" alt="${esc(R.job.cliente)}" style="height:36px;max-width:160px;object-fit:contain"></span>`;
     document.getElementById("tit").innerHTML = `${esc(R.job.cliente)} <b>· SEA</b>`;

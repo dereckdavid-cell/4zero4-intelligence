@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SEA Campo · Backoffice</title>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Montserrat:wght@800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="campo.css?v=20261210c">
+<link rel="stylesheet" href="campo.css?v=20261210d">
 <style>
 .wrap{display:flex;flex-wrap:wrap;min-height:100vh}
 aside{flex:1 1 220px;max-width:250px;background:var(--lat);color:var(--on-lat);border-right:1px solid var(--line);padding:22px 14px;display:flex;flex-direction:column;gap:6px}
@@ -20,6 +20,8 @@ main{flex:999 1 560px;padding:24px clamp(16px,3vw,32px);display:grid;gap:18px;al
 #login{max-width:400px;margin:12vh auto;padding:0 16px;display:grid;gap:12px}
 @media(max-width:700px){aside{max-width:none;flex-basis:100%;flex-direction:row;flex-wrap:wrap;padding:12px}aside .logo{flex-basis:100%;padding:0 4px 4px}aside .eu{display:none}}
 </style>
+<script src="config.js?v=20261210d"></script>
+<script>window.CAMPO.tema(window.CAMPO.TEMA_SEA);</script>
 </head>
 <body>
 <div id="login" class="hidden">
@@ -37,15 +39,14 @@ main{flex:999 1 560px;padding:24px clamp(16px,3vw,32px);display:grid;gap:18px;al
   </div>
 </div>
 <div class="wrap hidden" id="sis">
-  <aside><div class="logo" id="alogo"><img src="../assets/logo-sea.png?v=20261210c" alt="SEA"><span>CAMPO</span></div><nav id="menu" style="display:contents"></nav>
+  <aside><div class="logo" id="alogo"><img src="../assets/logo-sea.png?v=20261210d" alt="SEA"><span>CAMPO</span></div><nav id="menu" style="display:contents"></nav>
     <div class="eu" id="eu"></div><button id="sair" style="font-size:13px">Sair</button></aside>
   <main id="main"></main>
 </div>
 <div id="dlg" class="dlg hidden"><div id="dlgc"></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261210c"></script>
-<script src="planilha.js?v=20261210c"></script>
+<script src="planilha.js?v=20261210d"></script>
 <script>
 {
 const C = window.CAMPO, esc = C.esc, n = C.n, $ = (s) => document.querySelector(s);
