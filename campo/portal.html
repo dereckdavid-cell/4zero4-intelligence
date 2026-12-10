@@ -139,7 +139,7 @@ function renderVisitas() {
   const chipSt = (st) => `<span class="chip ${st === "Realizada" ? "ok" : st.startsWith("Cancelada") ? "bad" : st === "Nova data" ? "warn" : ""}">${esc(st)}</span>`;
   const daEmp = fv.emp ? V.filter((v) => v.empresa_id === fv.emp && filtra({ ...v, empresa_id: fv.emp })) : [];
   const SP = (u) => /sharepoint|onedrive/i.test(u || "");
-  const linksV = (v) => Object.entries(v.links || {}).filter(([k, u]) => k !== "orientacao_video" && /^https?:/.test(u)).map(([k, u]) => `<a class="btn sec" style="min-height:30px;padding:4px 10px;font-size:12px" href="${esc(u)}" target="_blank" rel="noopener">${esc({ foto_checkin: "Check-in", foto_1: "Foto 1", foto_2: "Foto 2", foto_3: "Foto 3", video: "Vídeo", relatorio: "Relatório" }[k] || k)} ↗</a>`).join(" ");
+  const linksV = (v) => Object.entries(v.links || {}).filter(([k, u]) => k !== "orientacao_video" && /^https?:/.test(u)).map(([k, u]) => `<a class="btn sec" style="min-height:30px;padding:4px 10px;font-size:12px" href="${esc(u)}" target="_blank" rel="noopener">${esc({ foto_checkin: "Check-in", foto_1: "Foto 1", foto_2: "Foto 2", foto_3: "Foto 3", video: "Vídeo", relatorio: "Relatório", pasta_fotos: "Pasta de fotos" }[k] || k)} ↗</a>`).join(" ");
   m.innerHTML = `
   <div class="row" style="justify-content:space-between;align-items:flex-end">
     <div><div class="eyebrow">${esc(j.cliente)} · ${esc(j.nome)}</div><h1>Acompanhamento das visitas</h1>
@@ -176,7 +176,7 @@ function renderVisitas() {
       <div class="muted">${esc(v.tema || "")}${v.pacotes ? " · " + esc(v.pacotes) + " diária(s)" : ""}</div>
       ${v.atendidos != null || v.cadastros != null ? `<div>Atendidos: <b>${n(v.atendidos || 0)}</b> · Cadastros: <b>${n(v.cadastros || 0)}</b> · Brindes: <b>${n(v.brindes || 0)}</b></div>` : ""}
       ${v.relatorio ? `<div class="oc">${esc(v.relatorio)}</div>` : ""}
-      <div class="row" style="gap:6px">${linksV(v)}</div></div>`).join("")}
+      <div class="row" style="gap:6px">${linksV(v)}${v.conferencia ? `<div class="muted">${esc(v.conferencia.status)}</div>${Object.entries(v.conferencia.respostas || {}).map(([chave, resposta]) => `<div><b>${esc(({"uniforme":"Possui uniforme?","manga_longa":"Camiseta manga longa","manga_curta":"Camiseta manga curta","mochila":"Está com mochila pirulito?","banner":"Está com banner?","toalha":"Está com toalha de mesa?","treinamento":"Recebeu treinamento?","games":"Quais games estão disponíveis?"})[chave] || chave)}</b> ${esc(resposta)}</div>`).join("")}` : ""}</div></div>`).join("")}
     <div><h2 style="margin-bottom:8px">Fotos e vídeos</h2>${midia === null ? '<p class="muted">Carregando…</p>' : `
       <div class="gal">${midia.fotos.map((p) => `<a href="${esc(p.url)}" target="_blank" rel="noopener"><img src="${esc(p.url)}" alt="${esc(p.tipo)}" loading="lazy"></a>`).join("")}</div>
       ${midia.videos.map((x) => `<video src="${esc(x.url)}" controls preload="metadata" style="max-width:360px;width:100%;border-radius:8px;margin-top:8px"></video>`).join("")}
