@@ -28,15 +28,7 @@ async function assinar(db: ReturnType<typeof adm>, fs: any[], cod: Map<string, a
 
 const CAMPOS_VISITA = "id,codigo,empresa,endereco,regional,cidade,data,horario,status,acao,tipo,tema,funcionarios,atendidos,cadastros,brindes,diarias,pacotes,relatorio,links,video,fotos,checkins,registrado_em,pdv_id";
 
-async function portalVisitas(db: ReturnType<typeof adm>, job: any, b: any) {
-  const vis: any[] = [];
-  for (let de = 0; de < 20000; de += 1000) {
-    const { data } = await db.from("campo_v_visitas").select(CAMPOS_VISITA).eq("job_id", job.id).order("data", { ascending: true }).order("codigo").range(de, de + 999);
-    vis.push(...(data || [])); if (!data || data.length < 1000) break;
-  }
-  if (b.acao === "fotos_visitas") {
-    const pedir = new Set((Array.isArray(b.visitas) ? b.visitas : []).slice(0, 30));
-    const alvo = vis.filter((v: any) => pedir.has(v.id));
+async function fotosVisitas(db: ReturnType<typeof adm>, alvo: any[], b: any) {
     if (!alvo.length) return json({ fotos: [], videos: [] });
     const { data: ds } = await db.from("campo_diarias").select("id,visita_id").in("visita_id", alvo.map((v: any) => v.id));
     const dv = new Map((ds || []).map((d: any) => [d.id, d.visita_id]));
@@ -48,6 +40,19 @@ async function portalVisitas(db: ReturnType<typeof adm>, job: any, b: any) {
     const { data: us } = vids.length ? await db.storage.from("campo").createSignedUrls(vids.map((v: any) => v.video), 3600) : { data: [] };
     const videos = (us || []).map((u: any, i: number) => ({ url: u?.signedUrl, visita_id: vids[i].id })).filter((x: any) => x.url);
     return json({ fotos, videos });
+}
+
+async function portalVisitas(db: ReturnType<typeof adm>, job: any, b: any) {
+  // fotos de uma empresa: busca só as visitas pedidas (antes relia todas as visitas a cada clique)
+  if (b.acao === "fotos_visitas") {
+    const ids = (Array.isArray(b.visitas) ? b.visitas : []).filter((x: unknown) => typeof x === "string").slice(0, 30);
+    const { data } = ids.length ? await db.from("campo_v_visitas").select(CAMPOS_VISITA).eq("job_id", job.id).in("id", ids) : { data: [] };
+    return fotosVisitas(db, data || [], b);
+  }
+  const vis: any[] = [];
+  for (let de = 0; de < 20000; de += 1000) {
+    const { data } = await db.from("campo_v_visitas").select(CAMPOS_VISITA).eq("job_id", job.id).order("data", { ascending: true }).order("codigo").range(de, de + 999);
+    vis.push(...(data || [])); if (!data || data.length < 1000) break;
   }
   const { data: pc } = await db.from("campo_v_pacotes").select("nome,contratado,agendado,realizado,a_realizar,cancelado,saldo,ordem").eq("job_id", job.id).order("ordem");
   const { data: it } = await db.from("campo_v_itens").select("nome,grupo,saidas,ordem").eq("job_id", job.id).order("ordem");
