@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Portal do cliente · SEA</title>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Montserrat:wght@800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="campo.css">
+<link rel="stylesheet" href="campo.css?v=20261210b">
 <style>
 header{background:var(--red);color:var(--on-red);padding:16px max(4vw,16px);border-bottom:4px solid var(--gold);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
 header .logo{font:900 20px Montserrat,sans-serif}header .logo b{color:var(--on-red-mut)}
@@ -25,7 +25,7 @@ main{max-width:1280px;margin:0 auto;padding:24px max(4vw,16px) 48px;display:grid
 <body>
 <header><div style="display:flex;align-items:center;gap:14px"><span id="marca"></span><div><div class="logo" id="tit">SEA <b>CAMPO</b></div><div class="sub" id="cli">Portal do cliente</div></div></div><div class="sub" id="upd"></div></header>
 <main id="m"><p class="muted">Carregando…</p></main>
-<script src="config.js"></script>
+<script src="config.js?v=20261210b"></script>
 <script>
 {
 const C = window.CAMPO, esc = C.esc, n = C.n;
@@ -216,7 +216,7 @@ async function porEmp(id) {
   if (!token) { m.innerHTML = '<div class="card"><div class="bd">Link incompleto. Peça o link do portal à equipe da SEA.</div></div>'; return; }
   R = await C.fn("campo-portal", { token });
   if (R.erro) { m.innerHTML = `<div class="card"><div class="bd">${esc(R.erro)}</div></div>`; return; }
-  C.tema(R.job.tema);
+  C.tema?.(R.job.tema);
   if (R.job.tema && R.job.tema.logo_url) {
     document.getElementById("marca").innerHTML = `<span style="display:inline-flex;background:#fff;border-radius:10px;padding:6px 10px"><img src="${esc(R.job.tema.logo_url)}" alt="${esc(R.job.cliente)}" style="height:36px;max-width:160px;object-fit:contain"></span>`;
     document.getElementById("tit").innerHTML = `${esc(R.job.cliente)} <b>· SEA</b>`;
