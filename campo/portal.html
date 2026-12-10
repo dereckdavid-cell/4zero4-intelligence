@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Portal do cliente · SEA</title>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Montserrat:wght@800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="campo.css?v=20261210d">
+<link rel="stylesheet" href="campo.css?v=20261210e">
 <style>
 header{background:var(--lat);color:var(--on-lat);padding:16px max(4vw,16px);border-bottom:4px solid var(--gold);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
 header .logo{font:900 20px Montserrat,sans-serif}header .logo b{color:var(--on-lat-mut)}
@@ -21,7 +21,7 @@ main{max-width:1280px;margin:0 auto;padding:24px max(4vw,16px) 48px;display:grid
 .gal img{width:100%;height:100%;object-fit:cover}
 .oc{border-bottom:1px solid var(--line);padding:8px 0;font-size:14px}
 </style>
-<script src="config.js?v=20261210d"></script>
+<script src="config.js?v=20261210e"></script>
 <script>
 // antes de desenhar: tema da última visita a este portal, ou o padrão SEA
 (() => {
@@ -36,7 +36,7 @@ main{max-width:1280px;margin:0 auto;padding:24px max(4vw,16px) 48px;display:grid
 <header><div style="display:flex;align-items:center;gap:14px"><span id="marca"></span><div><div class="logo" id="tit">SEA <b>CAMPO</b></div><div class="sub" id="cli">Portal do cliente</div></div></div><div class="sub" id="upd"></div></header>
 <main id="m"><p class="muted" style="display:flex;align-items:center;gap:10px"><span class="spin"></span>Carregando o painel…</p></main>
 <script>
-if (!window.__temaCache) document.getElementById("tit").innerHTML = '<img src="../assets/logo-sea.png?v=20261210d" alt="SEA" style="height:30px;display:block"><b style="font:800 11px Montserrat,sans-serif;letter-spacing:3px">CAMPO</b>';
+if (!window.__temaCache) document.getElementById("tit").innerHTML = '<img src="../assets/logo-sea.png?v=20261210e" alt="SEA" style="height:30px;display:block"><b style="font:800 11px Montserrat,sans-serif;letter-spacing:3px">CAMPO</b>';
 </script>
 <script>
 {
@@ -138,7 +138,9 @@ function renderVisitas() {
   const vs = V.filter(filtra);
   const real = vs.filter((v) => v.status === "Realizada"), ag = vs.filter((v) => v.status === "Agendada" || v.status === "Nova data"), canc = vs.filter((v) => v.status.startsWith("Cancelada"));
   const soma = (arr, k) => arr.reduce((a, v) => a + (Number(v[k]) || 0), 0);
-  const P = R.pacotes, tot = { c: soma(P, "contratado"), ag: soma(P, "agendado"), re: soma(P, "realizado"), s: soma(P, "saldo") };
+  // como no Painel Geral da planilha: totais do contrato só com pacotes contratados; os demais aparecem como "fora do contrato"
+  const P = R.pacotes, PC = P.filter((p) => Number(p.contratado) > 0), PF = P.filter((p) => !(Number(p.contratado) > 0));
+  const tot = { c: soma(PC, "contratado"), ag: soma(PC, "agendado"), re: soma(PC, "realizado"), s: soma(PC, "saldo"), fora: soma(PF, "agendado") };
   const hoje = new Date().toLocaleDateString("sv-SE");
   const prox = V.filter((v) => (v.status === "Agendada" || v.status === "Nova data") && v.data && v.data >= hoje).slice(0, 12);
   const grupo = (arr, k) => { const g = {}; arr.forEach((v) => { const x = v[k] || "—"; g[x] = (g[x] || 0) + 1; }); return Object.entries(g).sort((a, b) => b[1] - a[1]); };
@@ -164,7 +166,7 @@ function renderVisitas() {
       <label>De<input type="date" id="vini" value="${fv.ini}"></label><label>Até<input type="date" id="vfim" value="${fv.fim}"></label>
     </div></div>
   <section class="kpis">
-    <div class="kpi"><span>Diárias contratadas</span><b>${n(tot.c)}</b><small>${n(tot.ag)} agendadas · saldo ${n(tot.s)}</small></div>
+    <div class="kpi"><span>Diárias contratadas</span><b>${n(tot.c)}</b><small>${n(tot.ag)} agendadas · saldo ${n(tot.s)}${tot.fora ? ` · ${n(tot.fora)} fora do contrato` : ""}</small></div>
     <div class="kpi"><span>Diárias realizadas</span><b>${n(tot.re)}</b><small>${pct(tot.re, tot.c)}% do contrato</small></div>
     <div class="kpi"><span>Visitas realizadas</span><b>${n(real.length)}</b><small>${n(ag.length)} agendadas · ${n(canc.length)} canceladas</small></div>
     <div class="kpi"><span>Empresas atendidas</span><b>${n(new Set(real.map((v) => v.empresa_id)).size)}</b><small>${n(soma(real, "funcionarios"))} colaboradores nas empresas</small></div>
@@ -173,8 +175,8 @@ function renderVisitas() {
   </section>
   <div class="card"><div class="hd"><h2>Diárias por pacote</h2><small>contrato inteiro, sem filtro</small></div><div class="scroll"><table><thead><tr><th>Pacote</th><th class="n">Contratado</th><th class="n">Agendado</th><th class="n">Realizado</th><th class="n">A realizar</th><th class="n">Canceladas</th><th class="n">Saldo</th><th style="width:30%">Uso do pacote</th></tr></thead><tbody>
     ${P.map((p) => `<tr><td><b>${esc(p.nome)}</b></td><td class="n">${n(p.contratado)}</td><td class="n">${n(p.agendado)}</td><td class="n">${n(p.realizado)}</td><td class="n">${n(p.a_realizar)}</td><td class="n">${n(p.cancelado)}</td>
-      <td class="n" style="${p.saldo < 0 ? "color:var(--red-txt);font-weight:700" : ""}">${p.saldo < 0 ? n(-p.saldo) + " acima do contratado" : n(p.saldo)}</td>
-      <td><div style="background:var(--line);border-radius:6px;height:12px;overflow:hidden;display:flex"><i style="background:var(--red);width:${Math.min(100, pct(p.realizado, p.contratado || p.agendado))}%"></i><i style="background:var(--gold);width:${Math.max(0, Math.min(100, pct(p.agendado, p.contratado || p.agendado)) - Math.min(100, pct(p.realizado, p.contratado || p.agendado)))}%"></i></div><small class="muted">${pct(p.realizado, p.contratado)}% realizado · ${pct(p.agendado, p.contratado)}% agendado</small></td></tr>`).join("")}
+      <td class="n" style="${p.saldo < 0 ? "color:var(--red-txt);font-weight:700" : ""}">${!(Number(p.contratado) > 0) ? '<span class="muted" style="font-weight:600">fora do contrato</span>' : p.saldo < 0 ? n(-p.saldo) + " acima do contratado" : n(p.saldo)}</td>
+      <td><div style="background:var(--line);border-radius:6px;height:12px;overflow:hidden;display:flex"><i style="background:var(--red);width:${Math.min(100, pct(p.realizado, p.contratado || p.agendado))}%"></i><i style="background:var(--gold);width:${Math.max(0, Math.min(100, pct(p.agendado, p.contratado || p.agendado)) - Math.min(100, pct(p.realizado, p.contratado || p.agendado)))}%"></i></div><small class="muted">${Number(p.contratado) > 0 ? `${pct(p.realizado, p.contratado)}% realizado · ${pct(p.agendado, p.contratado)}% agendado` : "não entra no saldo do contrato"}</small></td></tr>`).join("")}
   </tbody></table></div></div>
   ${fv.emp ? `<div class="card" style="border-color:var(--red)"><div class="hd" style="background:var(--red);color:var(--on-red)"><h2>${esc(daEmp[0]?.empresa || "Empresa")}</h2><small style="color:var(--on-red)">${esc(daEmp[0]?.endereco || "")}</small></div><div class="bd" style="display:grid;gap:14px">
     <section class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
