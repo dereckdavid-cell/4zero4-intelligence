@@ -45,6 +45,7 @@ main{flex:999 1 560px;padding:24px clamp(16px,3vw,32px);display:grid;gap:18px;al
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
+<script src="planilha.js"></script>
 <script>
 {
 const C = window.CAMPO, esc = C.esc, n = C.n, $ = (s) => document.querySelector(s);
@@ -94,9 +95,12 @@ $("#bns").onclick = async () => {
 };
 
 /* ---------- navegação ---------- */
-const ABAS = [["painel", "Painel"], ["diarias", "Diárias"], ["promotores", "Promotores"], ["acompanhamento", "Acompanhamento"], ["financeiro", "Financeiro"], ["jobs", "Ações (jobs)"], ["usuarios", "Usuários e acessos"]];
+const ABAS_PDV = [["painel", "Painel"], ["diarias", "Diárias"], ["promotores", "Promotores"], ["acompanhamento", "Acompanhamento"], ["financeiro", "Financeiro"], ["jobs", "Ações (jobs)"], ["usuarios", "Usuários e acessos"]];
+const ABAS_VISITAS = [["painel", "Painel"], ["visitas", "Visitas"], ["promotores", "Promotores"], ["acompanhamento", "Acompanhamento"], ["financeiro", "Financeiro"], ["materiais", "Brindes e materiais"], ["custos", "Logística e orçamentos"], ["jobs", "Ações (jobs)"], ["usuarios", "Usuários e acessos"]];
+const MODELOS = { vendas_pdv: "Vendas em bar / PDV", visitas: "Visitas em empresas" };
+const ABAS_ = () => (jobAtual().modelo === "visitas" ? ABAS_VISITAS : ABAS_PDV);
 function menu() {
-  $("#menu").innerHTML = ABAS.filter(([k]) => k !== "usuarios" || pode("gestor"))
+  $("#menu").innerHTML = ABAS_().filter(([k]) => k !== "usuarios" || pode("gestor"))
     .map(([k, l]) => `<button data-a="${k}" class="${S.aba === k ? "on" : ""}">${l}</button>`).join("")
     + `<button id="mport">Portal do cliente ↗</button>`;
   $("#menu").querySelectorAll("[data-a]").forEach((b) => b.onclick = () => abrir(b.dataset.a));
@@ -106,18 +110,25 @@ function menu() {
     if (data?.portal_token && w) w.location = `${BASE}portal.html?p=${data.portal_token}`; else { w?.close(); toast("Escolha uma ação primeiro.", true); }
   };
 }
-function abrir(a) { S.aba = a; menu(); ({ painel, diarias, promotores, acompanhamento, financeiro, jobs, usuarios })[a](); }
+function abrir(a) {
+  if (!ABAS_().some(([k]) => k === a)) a = "painel";
+  S.aba = a; menu(); ({ painel, diarias, promotores, acompanhamento, financeiro, jobs, usuarios, visitas, materiais, custos })[a]();
+}
 async function carregarJobs() {
   const { data } = await sb.from("campo_v_jobs").select("*").order("inicio", { ascending: false });
   S.jobs = data || []; if (!S.job || !S.jobs.find((j) => j.id === S.job)) S.job = (S.jobs.find((j) => j.status === "Ativo") || S.jobs[0] || {}).id;
 }
-const seletorJob = () => `<label class="f" style="max-width:340px">Ação<select id="sj">${S.jobs.map((j) => `<option value="${j.id}" ${j.id === S.job ? "selected" : ""}>${esc(j.codigo)} · ${esc(j.nome)}</option>`).join("")}</select></label>`;
-const ligaJob = (fn) => { const s = $("#sj"); if (s) s.onchange = () => { S.job = s.value; fn(); }; };
+const seletorJob = () => {
+  const cl = [...new Set(S.jobs.map((j) => j.cliente))].sort();
+  return `<label class="f" style="max-width:380px">Cliente · ação<select id="sj">${cl.map((c) => `<optgroup label="${esc(c)}">${S.jobs.filter((j) => j.cliente === c).map((j) => `<option value="${j.id}" ${j.id === S.job ? "selected" : ""}>${esc(j.cliente)} · ${esc(j.nome)}${j.status !== "Ativo" ? " (" + esc(j.status) + ")" : ""}</option>`).join("")}</optgroup>`).join("")}</select></label>`;
+};
+const ligaJob = (fn) => { const s = $("#sj"); if (s) s.onchange = () => { const antes = jobAtual().modelo; S.job = s.value; S.filtro = "Todas"; if (jobAtual().modelo !== antes) abrir(S.aba); else { menu(); fn(); } }; };
 const jobAtual = () => S.jobs.find((j) => j.id === S.job) || {};
 
 /* ---------- PAINEL ---------- */
 async function painel() {
   await carregarJobs(); const j = jobAtual();
+  if (j.modelo === "visitas") return painelVisitas();
   const [{ data: ds }, { data: jt }, { data: ps }] = await Promise.all([
     sb.from("campo_v_diarias").select("praca,uf,status,vendas_total,brindes_entregues,alerta,promotor_id").eq("job_id", S.job),
     sb.from("campo_jobs").select("portal_token").eq("id", S.job).maybeSingle(),
@@ -524,6 +535,7 @@ async function financeiro() {
       <label class="f">Instruções ao promotor<input id="ti" value="${esc(t.instrucoes || "")}" ${ed ? "" : "disabled"}></label>
       ${ed ? '<button class="btn" id="tsave">Salvar dados</button>' : ""}</div></div>`;
   ligaJob(financeiro);
+  if (jobAtual().modelo === "visitas") cachesEquipe();
   if ($("#gerar")) $("#gerar").onclick = async () => {
     const { data, error } = await sb.rpc("campo_gerar_nf", { p_job: S.job, p_de: $("#gde").value, p_ate: $("#gate").value });
     if (error) return toast(error.message, true);
@@ -564,11 +576,12 @@ async function jobs() {
   $("#main").innerHTML = `
     <div class="row" style="justify-content:space-between;align-items:flex-end"><div><div class="eyebrow">Cadastro</div><h1>Ações (jobs)</h1></div>
       ${pode("gestor", "operador") ? '<button class="btn red" id="nj">+ Nova ação</button>' : ""}</div>
-    <div class="card"><div class="scroll"><table class="stack"><thead><tr><th>Código</th><th>Ação</th><th>Mecânica</th><th>Período</th><th class="n">Diárias</th><th>Situação</th><th></th></tr></thead><tbody>
-    ${(full || []).map((j) => { const v = S.jobs.find((x) => x.id === j.id) || {}; return `<tr><td><b>${esc(j.codigo)}</b></td><td>${esc(j.cliente)} · ${esc(j.nome)}</td><td class="muted">${esc(j.regra_qtd)} un = 1 ${esc(j.brinde || "brinde")}</td><td>${C.data(j.inicio)} a ${C.data(j.fim)}</td><td class="n">${n(v.diarias_realizadas)} / ${n(v.diarias_previstas)}</td><td>${chip(j.status)}</td>
+    <div class="card"><div class="scroll"><table class="stack"><thead><tr><th>Código</th><th>Cliente · ação</th><th>Modelo de operação</th><th>Período</th><th class="n">Diárias</th><th>Situação</th><th></th></tr></thead><tbody>
+    ${(full || []).map((j) => { const v = S.jobs.find((x) => x.id === j.id) || {}; return `<tr><td><b>${esc(j.codigo)}</b></td><td>${esc(j.cliente)} · ${esc(j.nome)}</td><td class="muted">${esc(MODELOS[j.modelo] || "")}${j.modelo === "visitas" ? "" : ` · ${esc(j.regra_qtd)} un = 1 ${esc(j.brinde || "brinde")}`}</td><td>${C.data(j.inicio)} a ${C.data(j.fim)}</td><td class="n">${n(v.diarias_realizadas)} / ${n(v.diarias_previstas)}</td><td>${chip(j.status)}</td>
       <td class="row"><button class="btn sec" data-pl="${j.portal_token}">Link do portal</button><a class="btn min" href="portal.html?p=${j.portal_token}" target="_blank" rel="noopener">Abrir ↗</a>${pode("gestor", "operador") ? `<button class="btn min" data-ej="${j.id}">Editar</button>` : ""}</td></tr>`; }).join("")}
     </tbody></table></div></div>
-    ${pode("gestor", "operador") ? `<div class="card"><div class="hd"><h2>Importar cronograma</h2><small>cola do Excel</small></div><div class="bd" style="display:grid;gap:10px">
+    ${pode("gestor", "operador") ? cardImportarPlanilha() : ""}
+    ${pode("gestor", "operador") && jobAtual().modelo !== "visitas" ? `<div class="card"><div class="hd"><h2>Importar cronograma</h2><small>cola do Excel</small></div><div class="bd" style="display:grid;gap:10px">
       <p class="muted" style="margin:0">Cole as linhas com as colunas: <b>código · PDV · endereço · praça · data (dd/mm/aaaa) · hora · saldo de brindes</b>. Diárias com código já existente são atualizadas.</p>
       ${seletorJob()}<textarea id="imp" placeholder="ON103	Bar do Zé	Rua A, 10	São Paulo	12/12/2026	18:00	48"></textarea><button class="btn" id="bimp">Importar</button></div></div>` : ""}`;
   $("#main").querySelectorAll("[data-pl]").forEach((b) => b.onclick = () => copiar(`${BASE}portal.html?p=${b.dataset.pl}`));
@@ -576,10 +589,12 @@ async function jobs() {
   if ($("#nj")) $("#nj").onclick = () => editarJob(null);
   ligaJob(() => {});
   if ($("#bimp")) $("#bimp").onclick = importar;
+  ligaImportarPlanilha(jobs);
 }
 async function editarJob(j) {
-  const x = j || { codigo: "", cliente: "", marca: "", nome: "", canal: "ON", mecanica: "", regra_qtd: 2, brinde: "", status: "Ativo" };
-  const { data: sks } = j ? await sb.from("campo_skus").select("*").eq("job_id", j.id).order("ordem") : { data: [] };
+  const x = j || { codigo: "", cliente: "", marca: "", nome: "", canal: "ON", mecanica: "", regra_qtd: 2, brinde: "", status: "Ativo", modelo: "vendas_pdv", premissas: {} };
+  const pm = x.premissas || {};
+  const [{ data: sks }, { data: pcs }] = j ? await Promise.all([sb.from("campo_skus").select("*").eq("job_id", j.id).order("ordem"), sb.from("campo_pacotes").select("*").eq("job_id", j.id).order("ordem")]) : [{ data: [] }, { data: [] }];
   $("#dlgc").innerHTML = `
     <div class="row" style="justify-content:space-between"><h1>${j ? esc(j.codigo) : "Nova ação"}</h1><button class="btn sec" id="fx">Fechar</button></div>
     <div class="grid2">
@@ -588,24 +603,57 @@ async function editarJob(j) {
       <label class="f">Cliente<input id="jcl" value="${esc(x.cliente)}"></label><label class="f">Marca<input id="jm" value="${esc(x.marca || "")}"></label>
     </div>
     <label class="f">Nome da ação<input id="jn" value="${esc(x.nome)}"></label>
-    <label class="f">Mecânica (texto para promotor e cliente)<textarea id="jme">${esc(x.mecanica || "")}</textarea></label>
-    <div class="grid2">
+    <label class="f">Modelo de operação<select id="jmod">${Object.entries(MODELOS).map(([k, l]) => `<option value="${k}" ${x.modelo === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+    <p class="muted" style="margin:0" id="jmodtxt"></p>
+    <label class="f">Mecânica / escopo (texto para promotor e cliente)<textarea id="jme">${esc(x.mecanica || "")}</textarea></label>
+    <div id="jvis" style="display:grid;gap:10px">
+      <label class="f">Pacotes de diárias contratadas, um por linha: <b>nome ; quantidade</b><textarea id="jpc" placeholder="Escaláveis ; 420&#10;SPC / SPI / RJ ; 546&#10;Expansão ; 215">${(pcs || []).map((p) => `${p.nome} ; ${p.contratado}`).join("\n")}</textarea></label>
+      <div class="grid2">
+        <label class="f">Tipos de visita (separados por vírgula)<input id="jtp" value="${esc((pm.tipos || ["Implantação", "Engajamento", "Ramp up", "Reimplantação"]).join(", "))}"></label>
+        <label class="f">Ações (separadas por vírgula)<input id="jac" value="${esc((pm.acoes || ["Plantão de dúvidas", "Eventos"]).join(", "))}"></label>
+        <label class="f">Funções na equipe<input id="jfn" value="${esc((pm.funcoes || ["Líder", "Promotor", "Apresentador"]).join(", "))}"></label>
+        <label class="f">Início<input id="ji2" type="date" value="${esc(x.inicio || "")}"></label>
+        <label class="f">Taxa sobre logística (%)<input id="jpl" inputmode="decimal" value="${pm.pct_logistica != null ? String(pm.pct_logistica * 100).replace(".", ",") : "40"}"></label>
+        <label class="f">Taxa sobre km (%)<input id="jpk" inputmode="decimal" value="${pm.pct_km != null ? String(pm.pct_km * 100).replace(".", ",") : "20"}"></label>
+        <label class="f">Fim<input id="jf2" type="date" value="${esc(x.fim || "")}"></label>
+        <label class="f">Cachê padrão da diária (R$)<input id="jvd2" inputmode="decimal" value="${x.valor_diaria != null ? String(x.valor_diaria).replace(".", ",") : ""}"></label>
+      </div>
+    </div>
+    <div class="grid2" id="jpdv">
       <label class="f">Valor da diária do promotor (R$)<input id="jvd" inputmode="decimal" value="${x.valor_diaria != null ? String(x.valor_diaria).replace(".", ",") : ""}"></label>
       <label class="f">Unidades por brinde<input id="jr" inputmode="numeric" value="${x.regra_qtd}"></label><label class="f">Brinde<input id="jb" value="${esc(x.brinde || "")}"></label>
       <label class="f">Início<input id="ji" type="date" value="${esc(x.inicio || "")}"></label><label class="f">Fim<input id="jf" type="date" value="${esc(x.fim || "")}"></label>
       <label class="f">Meta de brindes<input id="jmt" inputmode="numeric" value="${x.meta_brindes || ""}"></label>
       <label class="f">Canal<select id="jca"><option ${x.canal === "ON" ? "selected" : ""}>ON</option><option ${x.canal === "OFF" ? "selected" : ""}>OFF</option></select></label>
     </div>
-    <label class="f">Produtos (SKUs), um por linha. Marque com * os que contam para o brinde<textarea id="jsk">${(sks || []).map((s) => (s.conta_brinde ? "*" : "") + s.nome).join("\n")}</textarea></label>
+    <label class="f" id="jskl">Produtos (SKUs), um por linha. Marque com * os que contam para o brinde<textarea id="jsk">${(sks || []).map((s) => (s.conta_brinde ? "*" : "") + s.nome).join("\n")}</textarea></label>
     <button class="btn red" id="jsave">Salvar ação</button>`;
   $("#dlg").classList.remove("hidden"); $("#fx").onclick = fechar;
+  const modo = () => {
+    const v = $("#jmod").value === "visitas";
+    $("#jvis").style.display = v ? "grid" : "none"; $("#jpdv").style.display = v ? "none" : "grid"; $("#jskl").style.display = v ? "none" : "grid";
+    $("#jmodtxt").textContent = v ? "Promotores visitam empresas: pacotes de diárias contratadas, visitas com equipe, registro de atendidos, cadastros, brindes, fotos e vídeo, estoque de brindes, logística e orçamentos."
+      : "Promotores vendem em bares e PDVs: diárias por ponto, vendas por SKU e brinde pela mecânica (unidades por brinde).";
+  };
+  $("#jmod").onchange = modo; modo();
   $("#jsave").onclick = async () => {
-    const row = { codigo: $("#jc").value.trim().toUpperCase(), status: $("#js").value, cliente: $("#jcl").value.trim(), marca: $("#jm").value.trim(), nome: $("#jn").value.trim(), mecanica: $("#jme").value,
-      regra_qtd: Number($("#jr").value) || 1, brinde: $("#jb").value, inicio: $("#ji").value || null, fim: $("#jf").value || null, meta_brindes: Number($("#jmt").value) || null, canal: $("#jca").value, valor_diaria: dec($("#jvd").value) };
+    const vis = $("#jmod").value === "visitas";
+    const lista = (id) => $(id).value.split(",").map((t) => t.trim()).filter(Boolean);
+    const row = vis
+      ? { codigo: $("#jc").value.trim().toUpperCase(), status: $("#js").value, cliente: $("#jcl").value.trim(), marca: $("#jm").value.trim(), nome: $("#jn").value.trim(), mecanica: $("#jme").value,
+          modelo: "visitas", inicio: $("#ji2").value || null, fim: $("#jf2").value || null, valor_diaria: dec($("#jvd2").value), canal: null, regra_qtd: 1,
+          premissas: { ...pm, tipos: lista("#jtp"), acoes: lista("#jac"), funcoes: lista("#jfn"), pct_logistica: (dec($("#jpl").value) ?? 0) / 100, pct_km: (dec($("#jpk").value) ?? 0) / 100 } }
+      : { codigo: $("#jc").value.trim().toUpperCase(), status: $("#js").value, cliente: $("#jcl").value.trim(), marca: $("#jm").value.trim(), nome: $("#jn").value.trim(), mecanica: $("#jme").value, modelo: "vendas_pdv",
+          regra_qtd: Number($("#jr").value) || 1, brinde: $("#jb").value, inicio: $("#ji").value || null, fim: $("#jf").value || null, meta_brindes: Number($("#jmt").value) || null, canal: $("#jca").value, valor_diaria: dec($("#jvd").value) };
     if (!row.codigo || !row.cliente || !row.nome) return toast("Preencha código, cliente e nome.", true);
+    const pacs = vis ? $("#jpc").value.split("\n").map((l) => l.split(/[;\t]/).map((c) => c.trim())).filter((c) => c[0]).map(([nome, q], i) => ({ nome, contratado: Math.max(0, Math.round(dec(q) || 0)), ordem: i })) : [];
     const r = j ? await sb.from("campo_jobs").update(row).eq("id", j.id).select("id").single() : await sb.from("campo_jobs").insert(row).select("id").single();
     if (!ok(r)) return;
     const jid = r.data.id;
+    if (vis) {
+      if (pacs.length && !ok(await sb.from("campo_pacotes").upsert(pacs.map((p) => ({ ...p, job_id: jid })), { onConflict: "job_id,nome" }))) return;
+      toast("Ação salva"); fechar(); S.job = jid; await carregarJobs(); abrir("jobs"); return;
+    }
     const linhas = $("#jsk").value.split("\n").map((l) => l.trim()).filter(Boolean).map((l, i) => ({ job_id: jid, nome: l.replace(/^\*/, "").trim(), conta_brinde: l.startsWith("*"), ordem: i + 1 }));
     if (linhas.length && !ok(await sb.from("campo_skus").upsert(linhas, { onConflict: "job_id,nome" }))) return;
     toast("Ação salva"); fechar(); S.job = jid; jobs();
@@ -629,6 +677,426 @@ async function importar() {
   }
   toast(`${okc} diária(s) importada(s)` + (erros.length ? ` · ${erros.length} com erro: ${erros[0]}` : ""), !!erros.length);
   $("#imp").value = "";
+}
+
+/* =====================================================================
+   MODELO "VISITAS EM EMPRESAS" (ex.: TotalPass)
+   ===================================================================== */
+const STV = ["Agendada", "Realizada", "Nova data", "Cancelada", "Cancelada CC"];
+Object.assign(CHIP, { "Nova data": "warn", "Cancelada CC": "bad" });
+const hojeISO = () => new Date().toLocaleDateString("sv-SE");
+const maisDias = (k) => new Date(Date.now() + k * 864e5).toLocaleDateString("sv-SE");
+const premissa = (k, padrao) => (jobAtual().premissas || {})[k] || padrao;
+const barra = (lab, x, mx, extra = "") => `<div class="bar" style="grid-template-columns:110px 1fr 60px"><b>${esc(lab)}</b><i style="width:${Math.max(1, (x / Math.max(1, mx)) * 100)}%"></i><span class="n" style="text-align:right">${n(x)}${extra}</span></div>`;
+async function todasVisitas(cols = "*") {
+  const out = []; let de = 0;
+  for (;;) {
+    const { data, error } = await sb.from("campo_v_visitas").select(cols).eq("job_id", S.job).order("data", { ascending: true }).order("codigo").range(de, de + 999);
+    if (error) { toast(error.message, true); break; }
+    out.push(...(data || [])); if (!data || data.length < 1000) break; de += 1000;
+  }
+  return out;
+}
+
+/* ---------- PAINEL (visitas) ---------- */
+async function painelVisitas() {
+  const j = jobAtual();
+  const [V, { data: P }, { data: jt }, { data: proc }] = await Promise.all([
+    todasVisitas("id,codigo,empresa,data,horario,status,regional,tipo,diarias,pessoas,atendidos,cadastros,brindes,origem,registrado_em"),
+    sb.from("campo_v_pacotes").select("*").eq("job_id", S.job).order("ordem"),
+    sb.from("campo_jobs").select("portal_token").eq("id", S.job).maybeSingle(),
+    sb.from("campo_v_processo").select("etapa,diarias").eq("job_id", S.job),
+  ]);
+  const hoje = hojeISO(), sem = maisDias(7);
+  const soma = (a, k) => a.reduce((t, x) => t + (Number(x[k]) || 0), 0);
+  const real = V.filter((v) => v.status === "Realizada"), ag = V.filter((v) => v.status === "Agendada" || v.status === "Nova data");
+  const tot = { c: soma(P || [], "contratado"), ag: soma(P || [], "agendado"), re: soma(P || [], "realizado"), s: soma(P || [], "saldo") };
+  const al = {
+    "Agendada com data passada": V.filter((v) => (v.status === "Agendada" || v.status === "Nova data") && v.data && v.data < hoje),
+    "Próximos 7 dias sem equipe": ag.filter((v) => v.data >= hoje && v.data <= sem && !v.pessoas),
+    "Realizada sem registro no app": real.filter((v) => v.origem !== "Planilha" && v.atendidos == null),
+    "Sem data": V.filter((v) => !v.data && !String(v.status).startsWith("Cancelada")),
+  };
+  const estouro = (P || []).filter((p) => p.saldo < 0);
+  const semana = ag.filter((v) => v.data >= hoje && v.data <= sem);
+  const et = {}; (proc || []).forEach((x) => { et[x.etapa] = (et[x.etapa] || 0) + 1; });
+  const portal = jt?.portal_token ? `${BASE}portal.html?p=${jt.portal_token}` : "";
+  const porMes = {}; real.forEach((v) => { if (v.data) { const m = v.data.slice(0, 7); porMes[m] = (porMes[m] || 0) + (v.diarias || 0); } });
+  const ms = Object.entries(porMes).sort().slice(-8), mxm = Math.max(1, ...ms.map(([, x]) => x));
+  $("#main").innerHTML = `
+    <div class="row" style="justify-content:space-between;align-items:flex-end"><div><div class="eyebrow">${esc(j.cliente)} · Visitas em empresas</div><h1>Painel do contrato</h1></div>${seletorJob()}</div>
+    ${portal ? `<div class="card"><div class="hd"><h2>Portal do cliente</h2><small>${esc(j.cliente)} acompanha pacotes, visitas, atendidos, fotos e vídeos por este link</small></div><div class="bd row">
+      <a class="btn red" href="${esc(portal)}" target="_blank" rel="noopener">Abrir portal do cliente ↗</a><button class="btn sec" id="cport">Copiar link para o cliente</button>
+      <span class="muted">Não mostra nomes nem contatos dos promotores.</span></div></div>` : ""}
+    <section class="kpis">
+      <div class="kpi"><span>Diárias contratadas</span><b>${n(tot.c)}</b><small>${n(tot.ag)} agendadas</small></div>
+      <div class="kpi"><span>Saldo do contrato</span><b style="${tot.s < 0 ? "color:var(--red)" : ""}">${n(tot.s)}</b><small>diárias ainda não agendadas</small></div>
+      <div class="kpi"><span>Diárias realizadas</span><b>${n(tot.re)}</b><small>${tot.c ? Math.round((tot.re / tot.c) * 100) : 0}% do contrato</small></div>
+      <div class="kpi"><span>Visitas</span><b>${n(real.length)} / ${n(V.length)}</b><small>${n(ag.length)} a realizar</small></div>
+      <div class="kpi"><span>Atendidos · cadastros</span><b>${n(soma(real, "atendidos"))}</b><small>${n(soma(real, "cadastros"))} cadastros no app</small></div>
+    </section>
+    <div class="card"><div class="hd"><h2>Pacotes de diárias</h2><small>canceladas também consomem, como no Painel Geral da planilha</small></div><div class="scroll"><table><thead><tr><th>Pacote</th><th class="n">Contratado</th><th class="n">Agendado</th><th class="n">Realizado</th><th class="n">A realizar</th><th class="n">Canceladas</th><th class="n">Saldo</th></tr></thead><tbody>
+      ${(P || []).map((p) => `<tr><td><b>${esc(p.nome)}</b></td><td class="n">${n(p.contratado)}</td><td class="n">${n(p.agendado)}</td><td class="n">${n(p.realizado)}</td><td class="n">${n(p.a_realizar)}</td><td class="n">${n(p.cancelado)}</td><td class="n">${p.saldo < 0 ? `<span class="chip bad">${n(-p.saldo)} acima</span>` : n(p.saldo)}</td></tr>`).join("") || '<tr><td colspan="7" class="muted">Cadastre os pacotes em Ações (jobs) › Editar.</td></tr>'}
+    </tbody></table></div></div>
+    <div class="grid2">
+      <div class="card"><div class="hd"><h2>O que o sistema detectou</h2></div><div class="bd">
+        ${estouro.map((p) => `<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid #F1E8D0"><span>Pacote <b>${esc(p.nome)}</b> acima do contratado</span><span class="chip bad">${n(-p.saldo)} diária(s)</span></div>`).join("")}
+        ${Object.entries(al).filter(([, l]) => l.length).map(([k, l]) => `<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid #F1E8D0"><span>${esc(k)}</span><button class="btn min" data-alv="${esc(k)}">${l.length} →</button></div>`).join("") || (estouro.length ? "" : '<p class="muted">Nenhuma pendência.</p>')}
+      </div></div>
+      <div class="card"><div class="hd"><h2>Próximos 7 dias</h2><small>${semana.length} visita(s)</small></div><div class="bd">
+        ${semana.slice(0, 12).map((v) => `<div class="row click" data-v="${v.id}" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid #F1E8D0"><span><b>${C.data(v.data)}</b> · ${esc(v.empresa || "")} <span class="muted">${esc(v.regional || "")}</span></span>${v.pessoas ? `<span class="chip ok">${v.pessoas} na equipe</span>` : '<span class="chip bad">sem equipe</span>'}</div>`).join("") || '<p class="muted">Nada agendado na semana.</p>'}
+      </div></div>
+      <div class="card"><div class="hd"><h2>Fechamento com os promotores</h2><small>só conclui com a nota fiscal</small></div><div class="bd row">
+        ${["Em ação", "Aguardando solicitação de NF", "NF solicitada", "NF em conferência", "Concluído"].map((e) => `<button class="btn ${et[e] && e !== "Concluído" && e !== "Em ação" ? "red" : "sec"}" data-etp="${esc(e)}">${esc(e)}: ${et[e] || 0}</button>`).join("")}
+        <span class="muted">Promotores cadastrados no sistema. A equipe importada da planilha aparece em Financeiro › Cachês.</span>
+      </div></div>
+      <div class="card"><div class="hd"><h2>Diárias realizadas por mês</h2></div><div class="bd">${ms.map(([m, x]) => barra(m.split("-").reverse().join("/"), x, mxm)).join("") || '<p class="muted">Sem visitas realizadas.</p>'}</div></div>
+    </div>`;
+  ligaJob(painel);
+  if ($("#cport")) $("#cport").onclick = () => copiar(portal);
+  $("#main").querySelectorAll("[data-alv]").forEach((b) => b.onclick = () => { S.filtro = "al:" + b.dataset.alv; abrir("visitas"); });
+  $("#main").querySelectorAll("[data-v]").forEach((b) => b.onclick = () => editarVisita(b.dataset.v));
+  $("#main").querySelectorAll("[data-etp]").forEach((b) => b.onclick = () => { S.etapa = b.dataset.etp; abrir("acompanhamento"); });
+}
+
+/* ---------- VISITAS ---------- */
+async function visitas() {
+  await carregarJobs();
+  const V = await todasVisitas();
+  const hoje = hojeISO(), sem = maisDias(7);
+  const FS = {
+    "Todas": () => true,
+    "Próximos 7 dias": (v) => (v.status === "Agendada" || v.status === "Nova data") && v.data >= hoje && v.data <= sem,
+    "Agendadas": (v) => v.status === "Agendada" || v.status === "Nova data",
+    "Realizadas": (v) => v.status === "Realizada",
+    "Canceladas": (v) => String(v.status).startsWith("Cancelada"),
+    "Sem equipe": (v) => (v.status === "Agendada" || v.status === "Nova data") && !v.pessoas,
+  };
+  const AL = {
+    "Agendada com data passada": (v) => (v.status === "Agendada" || v.status === "Nova data") && v.data && v.data < hoje,
+    "Próximos 7 dias sem equipe": (v) => (v.status === "Agendada" || v.status === "Nova data") && v.data >= hoje && v.data <= sem && !v.pessoas,
+    "Realizada sem registro no app": (v) => v.status === "Realizada" && v.origem !== "Planilha" && v.atendidos == null,
+    "Sem data": (v) => !v.data && !String(v.status).startsWith("Cancelada"),
+  };
+  const fil = S.filtro.startsWith("al:") ? AL[S.filtro.slice(3)] || FS.Todas : FS[S.filtro] || FS.Todas;
+  const b = S.busca.toLowerCase();
+  const regs = [...new Set(V.map((v) => v.regional).filter(Boolean))].sort();
+  const lst = V.filter(fil).filter((v) => !S.praca || v.regional === S.praca)
+    .filter((v) => !b || `${v.codigo} ${v.empresa || ""} ${v.cidade || ""} ${v.equipe || ""} ${v.tema || ""}`.toLowerCase().includes(b));
+  const ordem = S.filtro === "Realizadas" || S.filtro === "Todas" || S.filtro === "Canceladas" ? [...lst].reverse() : lst;
+  $("#main").innerHTML = `
+    <div class="row" style="justify-content:space-between;align-items:flex-end"><div><div class="eyebrow">${esc(jobAtual().cliente || "")}</div><h1>Visitas</h1></div>
+      <div class="row">${seletorJob()}${pode("gestor", "operador") ? '<button class="btn" id="nova">+ Nova visita</button><button class="btn sec" id="impv">Importar planilha</button>' : ""}</div></div>
+    <section class="kpis">${Object.keys(FS).map((k) => `<button class="kpi kcard ${S.filtro === k ? "on" : ""}" data-f="${k}"><span>${k}</span><b>${V.filter(FS[k]).length}</b></button>`).join("")}</section>
+    <div class="filt"><input id="bus" placeholder="Buscar empresa, cidade, equipe ou tema" value="${esc(S.busca)}" style="flex-basis:300px">
+      <select id="freg"><option value="">Todas as regionais</option>${regs.map((r) => `<option ${S.praca === r ? "selected" : ""}>${esc(r)}</option>`).join("")}</select>
+      ${S.filtro.startsWith("al:") ? `<span class="chip red">${esc(S.filtro.slice(3))} <button class="btn min" id="lim" style="color:#fff;min-height:0">×</button></span>` : ""}</div>
+    <div class="card"><div class="hd"><h2>${lst.length} visita(s)</h2><small>clique para abrir a ficha</small></div><div class="scroll">
+      <table class="stack"><thead><tr><th>Data</th><th>Empresa</th><th>Regional</th><th>Horário</th><th>Tipo · tema</th><th>Pacote</th><th>Equipe</th><th class="n">Atend.</th><th>Situação</th></tr></thead><tbody>
+      ${ordem.slice(0, 400).map((v) => `<tr class="click" data-id="${v.id}"><td><b>${C.data(v.data)}</b></td><td>${esc(v.empresa || "—")}<br><span class="muted">${esc(v.cidade || "")}</span></td><td>${esc(v.regional || "")}</td><td>${esc(v.horario || "")}</td>
+        <td>${esc(v.tipo || "")}<br><span class="muted">${esc((v.tema || "").slice(0, 60))}</span></td><td class="muted">${esc(v.pacotes || "—")}</td><td class="muted">${esc(v.equipe || "—")}</td>
+        <td class="n">${v.atendidos == null ? "—" : n(v.atendidos)}</td><td>${chip(v.status)}</td></tr>`).join("")}
+      </tbody></table></div>${ordem.length > 400 ? '<p class="muted" style="padding:0 16px 12px">Mostrando 400. Use a busca ou os filtros para achar as outras.</p>' : ""}</div>`;
+  ligaJob(visitas);
+  $("#main").querySelectorAll("[data-f]").forEach((x) => x.onclick = () => { S.filtro = x.dataset.f; visitas(); });
+  $("#bus").oninput = (e) => { S.busca = e.target.value; clearTimeout(visitas.t); visitas.t = setTimeout(() => { visitas().then(() => { const i = $("#bus"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }); }, 400); };
+  $("#freg").onchange = (e) => { S.praca = e.target.value; visitas(); };
+  if ($("#lim")) $("#lim").onclick = () => { S.filtro = "Todas"; visitas(); };
+  $("#main").querySelectorAll("[data-id]").forEach((r) => r.onclick = () => editarVisita(r.dataset.id));
+  if ($("#nova")) $("#nova").onclick = () => editarVisita(null);
+  if ($("#impv")) $("#impv").onclick = () => abrir("jobs");
+}
+
+async function editarVisita(id) {
+  const ed = pode("gestor", "operador");
+  const [{ data: v }, { data: P }, { data: eq }, { data: vp }, { data: prs }, { data: itens }, { data: movs }, { data: emps }] = await Promise.all([
+    id ? sb.from("campo_v_visitas").select("*").eq("id", id).single() : { data: { status: "Agendada", acao: premissa("acoes", ["Plantão de dúvidas"])[0], links: {} } },
+    sb.from("campo_pacotes").select("id,nome").eq("job_id", S.job).order("ordem"),
+    id ? sb.from("campo_v_diarias").select("id,codigo,promotor_id,promotor,equipe_nome,funcao,valor,pago_em,status,checkin_em,enviado_em,fotos").eq("visita_id", id).order("codigo") : { data: [] },
+    id ? sb.from("campo_visita_pacotes").select("pacote_id,qtd").eq("visita_id", id) : { data: [] },
+    sb.from("campo_promotores").select("id,nome,whatsapp,acesso_token,status").eq("status", "Aprovado").order("nome"),
+    sb.from("campo_itens").select("id,nome,grupo").eq("job_id", S.job).order("ordem"),
+    id ? sb.from("campo_itens_mov").select("id,item_id,qtd,origem,obs").eq("visita_id", id) : { data: [] },
+    sb.from("campo_pdvs").select("id,nome,endereco").order("nome").limit(2000),
+  ]);
+  const qp = Object.fromEntries((vp || []).map((x) => [x.pacote_id, x.qtd]));
+  const team = (eq || []).map((d) => ({ ...d }));
+  const fotosIds = team.filter((d) => d.fotos).map((d) => d.id);
+  const { data: fts } = fotosIds.length ? await sb.from("campo_fotos").select("arquivo,tipo,diaria_id").in("diaria_id", fotosIds) : { data: [] };
+  const urls = fts?.length ? (await sb.storage.from("campo").createSignedUrls(fts.map((f) => f.arquivo), 3600)).data || [] : [];
+  const vurl = v.video ? (await sb.storage.from("campo").createSignedUrl(v.video, 3600)).data?.signedUrl : null;
+  const FUN = premissa("funcoes", ["Líder", "Promotor", "Apresentador"]);
+  const nomeItem = (iid) => (itens || []).find((i) => i.id === iid)?.nome || "Item";
+  const LK = { foto_checkin: "Check-in", foto_1: "Foto 1", foto_2: "Foto 2", foto_3: "Foto 3", video: "Vídeo", relatorio: "Relatório" };
+  const desenhaEquipe = () => team.map((d, i) => `<div class="row" style="gap:6px;align-items:end;border-bottom:1px solid #F1E8D0;padding-bottom:6px">
+      <label class="f" style="flex:0 1 130px">Função<select data-eqf="${i}" ${ed ? "" : "disabled"}>${FUN.map((f) => `<option ${d.funcao === f ? "selected" : ""}>${esc(f)}</option>`).join("")}</select></label>
+      <label class="f" style="flex:1 1 220px">Pessoa<select data-eqp="${i}" ${ed && !d.enviado_em ? "" : "disabled"}><option value="">${d.equipe_nome ? esc(d.equipe_nome) + " (sem cadastro)" : "Escolha o promotor"}</option>${(prs || []).map((p) => `<option value="${p.id}" ${d.promotor_id === p.id ? "selected" : ""}>${esc(p.nome)}</option>`).join("")}</select></label>
+      <label class="f" style="flex:0 1 110px">Cachê (R$)<input data-eqv="${i}" inputmode="decimal" value="${d.valor != null ? String(d.valor).replace(".", ",") : ""}" ${ed ? "" : "disabled"}></label>
+      <span style="flex:0 1 auto" class="row">${d.codigo ? chip(d.status) : '<span class="chip">nova</span>'}${d.checkin_em ? '<span class="chip ok">check-in</span>' : ""}
+        ${d.promotor_id && d.codigo ? `<button class="btn min" data-eql="${i}">Link</button>` : ""}${ed && !d.enviado_em ? `<button class="btn min" data-eqx="${i}">Remover</button>` : ""}</span></div>`).join("") || '<p class="muted">Ninguém na equipe ainda.</p>';
+  $("#dlgc").innerHTML = `
+    <div class="row" style="justify-content:space-between"><div><div class="eyebrow">${esc(v.codigo || "Nova visita")}${v.origem === "Planilha" ? " · importada da planilha" : ""}</div><h1>${esc(v.empresa || "Nova visita")}</h1></div><button class="btn sec" id="fx">Fechar</button></div>
+    <div class="grid2">
+      <label class="f">Empresa<input id="ve" list="lemp" value="${esc(v.empresa || "")}" ${ed ? "" : "disabled"}><datalist id="lemp">${[...new Set((emps || []).map((e) => e.nome))].slice(0, 1500).map((nm) => `<option value="${esc(nm)}">`).join("")}</datalist></label>
+      <label class="f">Endereço<input id="va" value="${esc(v.endereco || "")}" ${ed ? "" : "disabled"}></label>
+      <label class="f">Regional<input id="vrg" value="${esc(v.regional || "")}" placeholder="SPC, SPI, RJ, MG…" ${ed ? "" : "disabled"}></label>
+      <label class="f">Cidade<input id="vci" value="${esc(v.cidade || "")}" ${ed ? "" : "disabled"}></label>
+      <label class="f">Data<input id="vdt" type="date" value="${esc(v.data || "")}" ${ed ? "" : "disabled"}></label>
+      <label class="f">Horário<input id="vhr" value="${esc(v.horario || "")}" placeholder="10h às 16h" ${ed ? "" : "disabled"}></label>
+      <label class="f">Situação<select id="vst" ${ed ? "" : "disabled"}>${STV.map((x) => `<option ${v.status === x ? "selected" : ""}>${x}</option>`).join("")}</select></label>
+      <label class="f">Ação<select id="vac" ${ed ? "" : "disabled"}>${[...new Set([...premissa("acoes", ["Plantão de dúvidas", "Eventos"]), v.acao].filter(Boolean))].map((x) => `<option ${v.acao === x ? "selected" : ""}>${esc(x)}</option>`).join("")}</select></label>
+      <label class="f">Tipo<select id="vtp" ${ed ? "" : "disabled"}><option value=""></option>${[...new Set([...premissa("tipos", []), v.tipo].filter(Boolean))].map((x) => `<option ${v.tipo === x ? "selected" : ""}>${esc(x)}</option>`).join("")}</select></label>
+      <label class="f">Nº de colaboradores<input id="vfu" inputmode="numeric" value="${v.funcionarios ?? ""}" ${ed ? "" : "disabled"}></label>
+    </div>
+    <label class="f">Tema / dinâmica<input id="vtm" value="${esc(v.tema || "")}" placeholder="Plantão de dúvidas + desafio da embaixadinha" ${ed ? "" : "disabled"}></label>
+    <div class="grid2">
+      <label class="f">Contato na empresa<input id="vrs" value="${esc(v.responsavel || "")}" ${ed ? "" : "disabled"}></label>
+      <label class="f">Telefone<input id="vct" value="${esc(v.contato || "")}" ${ed ? "" : "disabled"}></label>
+      <label class="f">E-mail<input id="vem" value="${esc(v.email || "")}" ${ed ? "" : "disabled"}></label>
+      <label class="f">Fornecedor / profissional extra<input id="vfo" value="${esc([v.fornecedor, v.profissional].filter(Boolean).join(" · "))}" ${ed ? "" : "disabled"}></label>
+    </div>
+    <label class="f">Observações para a equipe<textarea id="vob" ${ed ? "" : "disabled"}>${esc(v.obs || "")}</textarea></label>
+    <div class="card"><div class="hd"><h2>Diárias do pacote</h2><small>quanto esta visita consome do contrato</small></div><div class="bd grid2">
+      ${(P || []).map((p) => `<label class="f">${esc(p.nome)}<input data-pc="${p.id}" inputmode="numeric" value="${qp[p.id] || ""}" ${ed ? "" : "disabled"}></label>`).join("") || '<p class="muted">Cadastre os pacotes na ação.</p>'}
+    </div></div>
+    <div class="card"><div class="hd"><h2>Equipe</h2><small>cada pessoa é uma diária: recebe o link, faz check-in e entra na nota fiscal</small></div><div class="bd" style="display:grid;gap:8px" id="veq">${desenhaEquipe()}</div>
+      ${ed ? '<div class="bd" style="padding-top:0"><button class="btn sec" id="vadd">+ Pessoa na equipe</button></div>' : ""}</div>
+    ${id ? `<div class="card"><div class="hd"><h2>Registro da visita</h2><small>${v.registrado_em ? "enviado pelo app em " + new Date(v.registrado_em).toLocaleString("pt-BR") : "o promotor preenche no app; aqui dá para corrigir"}</small></div><div class="bd" style="display:grid;gap:10px">
+      <div class="grid2"><label class="f">Pessoas atendidas<input id="vat" inputmode="numeric" value="${v.atendidos ?? ""}" ${ed ? "" : "disabled"}></label>
+      <label class="f">Cadastros no app<input id="vcad" inputmode="numeric" value="${v.cadastros ?? ""}" ${ed ? "" : "disabled"}></label></div>
+      <label class="f">Relatório<textarea id="vrel" ${ed ? "" : "disabled"}>${esc(v.relatorio || "")}</textarea></label>
+      ${(movs || []).length ? `<div><b>Brindes e materiais desta visita</b><br>${(movs || []).map((m) => `${esc(nomeItem(m.item_id))}: <b>${n(Math.abs(m.qtd))}</b>`).join(" · ")}</div>` : '<span class="muted">Nenhum brinde lançado para esta visita.</span>'}
+      ${Object.entries(v.links || {}).filter(([k, u]) => LK[k] && /^https?:/.test(u)).length ? `<div class="row">${Object.entries(v.links).filter(([k, u]) => LK[k] && /^https?:/.test(u)).map(([k, u]) => `<a class="btn sec" href="${esc(u)}" target="_blank" rel="noopener">${LK[k]} ↗</a>`).join("")}</div>` : ""}
+      ${urls.length ? `<div class="row">${urls.map((u, i) => u?.signedUrl ? `<a href="${esc(u.signedUrl)}" target="_blank" rel="noopener"><img src="${esc(u.signedUrl)}" alt="${esc(fts[i].tipo)}" style="width:90px;height:90px;object-fit:cover;border-radius:8px"></a>` : "").join("")}</div>` : ""}
+      ${vurl ? `<video src="${esc(vurl)}" controls preload="metadata" style="max-width:360px;width:100%;border-radius:8px"></video>` : ""}
+    </div></div>` : ""}
+    ${ed ? `<div class="row"><button class="btn red" id="vsave">Salvar visita</button>${id && v.origem !== "Planilha" && !team.some((d) => d.enviado_em) ? '<button class="btn min" id="vdel">Excluir visita</button>' : ""}</div>` : ""}`;
+  $("#dlg").classList.remove("hidden"); $("#fx").onclick = fechar;
+  const ligaEquipe = () => {
+    $("#veq").innerHTML = desenhaEquipe();
+    $("#veq").querySelectorAll("[data-eqf]").forEach((s) => s.onchange = () => { team[s.dataset.eqf].funcao = s.value; });
+    $("#veq").querySelectorAll("[data-eqp]").forEach((s) => s.onchange = () => { team[s.dataset.eqp].promotor_id = s.value || null; });
+    $("#veq").querySelectorAll("[data-eqv]").forEach((s) => s.onchange = () => { team[s.dataset.eqv].valor = dec(s.value); });
+    $("#veq").querySelectorAll("[data-eqx]").forEach((b) => b.onclick = () => { const d = team[b.dataset.eqx]; if (d.codigo) d._remover = true; team.splice(Number(b.dataset.eqx), 1); if (d._remover) (ligaEquipe.rem ||= []).push(d); ligaEquipe(); });
+    $("#veq").querySelectorAll("[data-eql]").forEach((b) => b.onclick = () => {
+      const d = team[b.dataset.eql], p = (prs || []).find((x) => x.id === d.promotor_id); if (!p) return;
+      const link = `${BASE}promotor.html?t=${p.acesso_token}&d=${encodeURIComponent(d.codigo)}`;
+      const msg = `Olá, ${p.nome.split(" ")[0]}! Sua visita na ${v.empresa || ""} em ${C.data(v.data)} (${v.horario || ""}). No dia, abra este link para fazer o check-in e registrar a visita: ${link}`;
+      $("#dlgc").insertAdjacentHTML("beforeend", `<div class="card" id="lkbox"><div class="hd"><h2>Link da visita para ${esc(p.nome)}</h2></div><div class="bd" style="display:grid;gap:8px"><input value="${esc(link)}" readonly>
+        <div class="row"><button class="btn sec" id="lkc">Copiar link</button><a class="btn" href="${esc(zap(p.whatsapp, msg))}" target="_blank" rel="noopener">Enviar por WhatsApp</a></div></div></div>`);
+      $("#lkc").onclick = () => copiar(link); $("#lkbox").scrollIntoView({ behavior: "smooth" });
+    });
+  };
+  ligaEquipe();
+  if ($("#vadd")) $("#vadd").onclick = () => { team.push({ funcao: FUN[Math.min(1, FUN.length - 1)], valor: jobAtual().valor_diaria ?? null }); ligaEquipe(); };
+  if ($("#vdel")) $("#vdel").onclick = async () => {
+    if (!confirm("Excluir esta visita e a equipe dela? Não dá para desfazer.")) return;
+    if (ok(await sb.from("campo_visitas").delete().eq("id", id), "Visita excluída")) { fechar(); visitas(); }
+  };
+  if (!$("#vsave")) return;
+  $("#vsave").onclick = async () => {
+    const emp = $("#ve").value.trim(), end = $("#va").value.trim() || null;
+    if (!emp) return toast("Informe a empresa.", true);
+    let pdv = (emps || []).find((e) => e.nome === emp && (e.endereco || null) === end)?.id;
+    if (!pdv) { const r = await sb.from("campo_pdvs").insert({ nome: emp, endereco: end }).select("id").single(); if (!ok(r)) return; pdv = r.data.id; }
+    const [forn, ...prof] = $("#vfo").value.split("·").map((t) => t.trim());
+    const num = (x) => (x === "" ? null : Math.max(0, Math.round(Number(x)) || 0));
+    const row = { job_id: S.job, pdv_id: pdv, regional: $("#vrg").value.trim() || null, cidade: $("#vci").value.trim() || null, data: $("#vdt").value || null, horario: $("#vhr").value.trim() || null,
+      status: $("#vst").value, acao: $("#vac").value, tipo: $("#vtp").value || null, tema: $("#vtm").value.trim() || null, responsavel: $("#vrs").value.trim() || null, contato: $("#vct").value.trim() || null,
+      email: $("#vem").value.trim() || null, funcionarios: num($("#vfu").value.trim()), obs: $("#vob").value.trim() || null, fornecedor: forn || null, profissional: prof.join(" · ") || null };
+    if (id) Object.assign(row, { atendidos: num($("#vat").value.trim()), cadastros: num($("#vcad").value.trim()), relatorio: $("#vrel").value.trim() || null });
+    const r = id ? await sb.from("campo_visitas").update(row).eq("id", id).select("id,codigo").single() : await sb.from("campo_visitas").insert(row).select("id,codigo").single();
+    if (!ok(r)) return;
+    const vid = r.data.id, cod = r.data.codigo;
+    await sb.from("campo_visita_pacotes").delete().eq("visita_id", vid);
+    const pcs = [...$("#dlgc").querySelectorAll("[data-pc]")].map((i) => ({ visita_id: vid, pacote_id: i.dataset.pc, qtd: Math.round(Number(i.value) || 0) })).filter((x) => x.qtd > 0);
+    if (pcs.length && !ok(await sb.from("campo_visita_pacotes").insert(pcs))) return;
+    for (const d of ligaEquipe.rem || []) await sb.from("campo_diarias").delete().eq("id", d.id);
+    ligaEquipe.rem = [];
+    const stEq = { Realizada: "Realizada", Agendada: "Agendada", "Nova data": "Remarcada" }[row.status] || "Cancelada";
+    let k = Math.max(0, ...team.filter((d) => d.codigo).map((d) => Number(String(d.codigo).split("-").pop()) || 0));
+    for (const d of team) {
+      const base = { funcao: d.funcao, promotor_id: d.promotor_id || null, valor: d.valor ?? null, pdv_id: pdv, data: row.data };
+      const rr = d.id ? await sb.from("campo_diarias").update(base).eq("id", d.id)
+        : await sb.from("campo_diarias").insert({ ...base, codigo: `${cod}-${++k}`, job_id: S.job, visita_id: vid, status: stEq, origem: "Sistema" });
+      if (!ok(rr)) return;
+      if (d.promotor_id) await sb.from("campo_promotor_jobs").upsert({ promotor_id: d.promotor_id, job_id: S.job });
+    }
+    toast("Visita salva"); fechar(); if (S.aba === "visitas") visitas(); else abrir(S.aba);
+  };
+}
+
+/* ---------- BRINDES E MATERIAIS ---------- */
+async function materiais() {
+  await carregarJobs();
+  const ed = pode("gestor", "operador");
+  const [{ data: its }, { data: mv }, V] = await Promise.all([
+    sb.from("campo_v_itens").select("*").eq("job_id", S.job).order("ordem"),
+    sb.from("campo_itens_mov").select("id,item_id,visita_id,data,tipo,qtd,local,obs,origem").eq("job_id", S.job).order("data", { ascending: false }).limit(2000),
+    todasVisitas("id,empresa,data"),
+  ]);
+  const nome = (i) => (its || []).find((x) => x.id === i)?.nome || "—";
+  const vis = Object.fromEntries(V.map((v) => [v.id, v]));
+  const locais = {}; (mv || []).forEach((m) => { const l = m.local || "—"; (locais[l] ||= {}); locais[l][m.item_id] = (locais[l][m.item_id] || 0) + m.qtd; });
+  const grupos = [...new Set((its || []).map((i) => i.grupo || "Outros"))];
+  $("#main").innerHTML = `
+    <div class="row" style="justify-content:space-between;align-items:flex-end"><div><div class="eyebrow">${esc(jobAtual().cliente || "")}</div><h1>Brindes e materiais</h1></div>${seletorJob()}</div>
+    <p class="muted" style="margin:0">Entradas na SEA, saídas por visita (lançadas pelo promotor no app ou aqui) e a posição de cada coligada ou promotor. Saldo negativo indica saída sem entrada registrada.</p>
+    ${grupos.map((g) => `<div class="card"><div class="hd"><h2>${esc(g)}</h2></div><div class="scroll"><table><thead><tr><th>Item</th><th class="n">Entradas</th><th class="n">Saídas</th><th class="n">Posição em coligadas</th><th class="n">Saldo</th></tr></thead><tbody>
+      ${(its || []).filter((i) => (i.grupo || "Outros") === g).map((i) => `<tr><td><b>${esc(i.nome)}</b></td><td class="n">${n(i.entradas)}</td><td class="n">${n(i.saidas)}</td><td class="n">${n(i.ajustes)}</td><td class="n">${i.saldo < 0 ? `<span class="chip bad">${n(i.saldo)}</span>` : n(i.saldo)}</td></tr>`).join("")}
+    </tbody></table></div></div>`).join("") || '<div class="card"><div class="bd muted">Nenhum item cadastrado. Importe a planilha ou cadastre abaixo.</div></div>'}
+    <div class="card"><div class="hd"><h2>Onde está o material</h2><small>saldo por local</small></div><div class="scroll"><table><thead><tr><th>Local</th>${(its || []).map((i) => `<th class="n" style="font-size:11px">${esc(i.nome)}</th>`).join("")}</tr></thead><tbody>
+      ${Object.entries(locais).sort().map(([l, q]) => `<tr><td><b>${esc(l)}</b></td>${(its || []).map((i) => `<td class="n">${q[i.id] ? n(q[i.id]) : ""}</td>`).join("")}</tr>`).join("")}
+    </tbody></table></div></div>
+    ${ed ? `<div class="card"><div class="hd"><h2>Lançar movimento</h2></div><div class="bd grid2">
+      <label class="f">Item<select id="mi">${(its || []).map((i) => `<option value="${i.id}">${esc(i.nome)}</option>`).join("")}</select></label>
+      <label class="f">Tipo<select id="mt"><option>Entrada</option><option>Saída</option><option>Ajuste</option></select></label>
+      <label class="f">Quantidade<input id="mq" inputmode="numeric"></label><label class="f">Data<input id="md" type="date" value="${hojeISO()}"></label>
+      <label class="f">Local<input id="ml" value="SEA SP" list="llc"><datalist id="llc">${Object.keys(locais).map((l) => `<option value="${esc(l)}">`).join("")}</datalist></label>
+      <label class="f">Visita (opcional)<select id="mv"><option value=""></option>${V.filter((v) => v.data && v.data >= maisDias(-30)).map((v) => `<option value="${v.id}">${C.data(v.data)} · ${esc(v.empresa || "")}</option>`).join("")}</select></label>
+      <label class="f">Observação<input id="mo"></label><button class="btn red" id="msave">Lançar</button>
+    </div></div>
+    <div class="card"><div class="hd"><h2>Novo item</h2></div><div class="bd row"><input id="ni" placeholder="Nome do item" style="max-width:260px"><input id="ng" placeholder="Grupo (ex.: Brinde TP+)" style="max-width:220px"><button class="btn sec" id="nsave">Cadastrar item</button></div></div>` : ""}
+    <div class="card"><div class="hd"><h2>Últimos movimentos</h2><small>${(mv || []).length}</small></div><div class="scroll"><table class="stack"><thead><tr><th>Data</th><th>Item</th><th>Tipo</th><th class="n">Qtd</th><th>Local</th><th>Visita / obs.</th><th>Origem</th></tr></thead><tbody>
+      ${(mv || []).slice(0, 200).map((m) => `<tr><td>${C.data(m.data)}</td><td>${esc(nome(m.item_id))}</td><td>${esc(m.tipo)}</td><td class="n">${n(m.qtd)}</td><td>${esc(m.local || "")}</td><td class="muted">${m.visita_id && vis[m.visita_id] ? esc(vis[m.visita_id].empresa || "") + " " + C.data(vis[m.visita_id].data) : esc(m.obs || "")}</td><td class="muted">${esc(m.origem)}</td></tr>`).join("")}
+    </tbody></table></div></div>`;
+  ligaJob(materiais);
+  if (!ed) return;
+  if ($("#msave")) $("#msave").onclick = async () => {
+    const t = $("#mt").value; let q = Math.round(Number($("#mq").value) || 0);
+    if (!q) return toast("Informe a quantidade.", true);
+    if (t === "Saída") q = -Math.abs(q); if (t === "Entrada") q = Math.abs(q);
+    if (ok(await sb.from("campo_itens_mov").insert({ job_id: S.job, item_id: $("#mi").value, tipo: t, qtd: q, data: $("#md").value || hojeISO(), local: $("#ml").value.trim() || null, visita_id: $("#mv").value || null, obs: $("#mo").value.trim() || null }), "Movimento lançado")) materiais();
+  };
+  $("#nsave").onclick = async () => {
+    const nm = $("#ni").value.trim(); if (!nm) return toast("Informe o nome do item.", true);
+    if (ok(await sb.from("campo_itens").insert({ job_id: S.job, nome: nm, grupo: $("#ng").value.trim() || null, ordem: (its || []).length }), "Item cadastrado")) materiais();
+  };
+}
+
+/* ---------- LOGÍSTICA E ORÇAMENTOS ---------- */
+async function custos() {
+  await carregarJobs();
+  const ed = pode("gestor", "operador", "financeiro");
+  const [{ data: lg }, { data: oc }] = await Promise.all([
+    sb.from("campo_logistica").select("*").eq("job_id", S.job).order("data_acao", { ascending: false, nullsFirst: false }).limit(2000),
+    sb.from("campo_orcamentos").select("*").eq("job_id", S.job).order("codigo"),
+  ]);
+  const cli = (l) => Number(l.custo || 0) * (1 + Number(l.pct || 0));
+  const soma = (a, f) => a.reduce((t, x) => t + f(x), 0);
+  const env = (lg || []).filter((l) => l.tipo === "Envio"), km = (lg || []).filter((l) => l.tipo === "Quilometragem");
+  const porOrc = {}; (lg || []).forEach((l) => { if (l.orcamento) porOrc[l.orcamento] = (porOrc[l.orcamento] || 0) + Number(l.custo || 0); });
+  const pl = premissa("pct_logistica", 0.4), pk = premissa("pct_km", 0.2);
+  $("#main").innerHTML = `
+    <div class="row" style="justify-content:space-between;align-items:flex-end"><div><div class="eyebrow">${esc(jobAtual().cliente || "")}</div><h1>Logística e orçamentos</h1></div>${seletorJob()}</div>
+    <section class="kpis">
+      <div class="kpi"><span>Envios</span><b>${brl(soma(env, (l) => Number(l.custo || 0)))}</b><small>${env.length} lançamentos · cliente ${brl(soma(env, cli))}</small></div>
+      <div class="kpi"><span>Quilometragem</span><b>${n(Math.round(soma(km, (l) => Number(l.km || 0))))} km</b><small>${brl(soma(km, (l) => Number(l.custo || 0)))} · cliente ${brl(soma(km, cli))}</small></div>
+      <div class="kpi"><span>Orçamentos aprovados</span><b>${brl(soma(oc || [], (o) => Number(o.valor_aprovado)))}</b><small>parte SEA ${brl(soma(oc || [], (o) => Number(o.valor_sea)))}</small></div>
+      <div class="kpi"><span>Despesa real</span><b>${brl(soma(oc || [], (o) => Number(o.despesa_real)))}</b><small>saldo ${brl(soma(oc || [], (o) => Number(o.valor_sea) - Number(o.despesa_real)))}</small></div>
+    </section>
+    <div class="card"><div class="hd"><h2>Orçamentos</h2><small>valor aprovado pelo cliente, parte da SEA e despesa real</small></div><div class="scroll"><table><thead><tr><th>Orçamento</th><th>Job</th><th class="n">Aprovado</th><th class="n">SEA</th><th class="n">Despesa real</th><th class="n">Saldo</th><th class="n">Logística lançada</th><th></th></tr></thead><tbody>
+      ${(oc || []).map((o) => { const sd = Number(o.valor_sea) - Number(o.despesa_real); return `<tr><td><b>${esc(o.codigo)}</b></td><td>${esc(o.descricao || "")}</td><td class="n">${brl(o.valor_aprovado)}</td><td class="n">${brl(o.valor_sea)}</td><td class="n">${brl(o.despesa_real)}</td><td class="n">${sd < 0 ? `<span class="chip bad">${brl(sd)}</span>` : brl(sd)}</td><td class="n">${porOrc[o.codigo] ? brl(porOrc[o.codigo]) : ""}</td><td>${ed ? `<button class="btn min" data-oe="${o.id}">Editar</button>` : ""}</td></tr>`; }).join("") || '<tr><td colspan="8" class="muted">Nenhum orçamento.</td></tr>'}
+    </tbody></table></div>${ed ? '<div class="bd"><button class="btn sec" id="onovo">+ Orçamento</button></div>' : ""}</div>
+    ${ed ? `<div class="card"><div class="hd"><h2>Lançar logística</h2><small>a taxa padrão desta ação é ${Math.round(pl * 100)}% em envios e ${Math.round(pk * 100)}% em km</small></div><div class="bd grid2">
+      <label class="f">Tipo<select id="lt"><option>Envio</option><option>Quilometragem</option></select></label>
+      <label class="f">Data da ação<input id="lda" type="date"></label><label class="f">Data do envio<input id="lde" type="date"></label>
+      <label class="f">Origem<input id="lo" value="SÃO PAULO"></label><label class="f">Destino<input id="lds"></label>
+      <label class="f">Material / cidade<input id="lm"></label><label class="f">Modalidade<input id="lmo" placeholder="Uber / 99, portador, transportadora"></label>
+      <label class="f">Km (se quilometragem)<input id="lkm" inputmode="decimal"></label><label class="f">Custo (R$)<input id="lc" inputmode="decimal"></label>
+      <label class="f">Taxa (%)<input id="lp" inputmode="decimal" value="${Math.round(pl * 100)}"></label><label class="f">Orçamento<input id="lor" list="lorc"><datalist id="lorc">${(oc || []).map((o) => `<option value="${esc(o.codigo)}">`).join("")}</datalist></label>
+      <label class="f">Observação<input id="lob"></label><button class="btn red" id="lsave">Lançar</button>
+    </div></div>` : ""}
+    <div class="card"><div class="hd"><h2>Lançamentos de logística</h2><small>${(lg || []).length}</small></div><div class="scroll"><table class="stack"><thead><tr><th>Tipo</th><th>Ação</th><th>Destino</th><th>Material</th><th>Modalidade</th><th class="n">Km</th><th class="n">Custo</th><th class="n">Taxa</th><th class="n">Cliente</th><th>Orçamento</th></tr></thead><tbody>
+      ${(lg || []).slice(0, 300).map((l) => `<tr><td>${esc(l.tipo)}</td><td>${C.data(l.data_acao)}</td><td>${esc(l.destino || "")}</td><td>${esc(l.material || "")}</td><td class="muted">${esc(l.modalidade || "")}</td><td class="n">${l.km ? n(Math.round(l.km)) : ""}</td><td class="n">${brl(l.custo)}</td><td class="n">${Math.round(Number(l.pct || 0) * 100)}%</td><td class="n">${brl(cli(l))}</td><td class="muted">${esc(l.orcamento || "")}</td></tr>`).join("")}
+    </tbody></table></div></div>`;
+  ligaJob(custos);
+  if (!ed) return;
+  $("#lt").onchange = () => { $("#lp").value = Math.round(($("#lt").value === "Quilometragem" ? pk : pl) * 100); };
+  $("#lsave").onclick = async () => {
+    const row = { job_id: S.job, tipo: $("#lt").value, data_acao: $("#lda").value || null, data_envio: $("#lde").value || null, origem: $("#lo").value.trim() || null, destino: $("#lds").value.trim() || null,
+      material: $("#lm").value.trim() || null, modalidade: $("#lmo").value.trim() || null, km: dec($("#lkm").value), custo: dec($("#lc").value) ?? 0, pct: (dec($("#lp").value) ?? 0) / 100, orcamento: $("#lor").value.trim() || null, obs: $("#lob").value.trim() || null };
+    if (!row.custo) return toast("Informe o custo.", true);
+    if (ok(await sb.from("campo_logistica").insert(row), "Logística lançada")) custos();
+  };
+  const editarOrc = (o) => {
+    o = o || { codigo: "", descricao: "", valor_aprovado: 0, valor_sea: 0, despesa_real: 0 };
+    $("#dlgc").innerHTML = `<div class="row" style="justify-content:space-between"><h1>${o.id ? esc(o.codigo) : "Novo orçamento"}</h1><button class="btn sec" id="fx">Fechar</button></div>
+      <div class="grid2"><label class="f">Código<input id="oc1" value="${esc(o.codigo)}" placeholder="SEASP-486-60"></label><label class="f">Descrição / job<input id="oc2" value="${esc(o.descricao || "")}"></label>
+      <label class="f">Valor aprovado (R$)<input id="oc3" inputmode="decimal" value="${String(o.valor_aprovado).replace(".", ",")}"></label><label class="f">Parte SEA (R$)<input id="oc4" inputmode="decimal" value="${String(o.valor_sea).replace(".", ",")}"></label>
+      <label class="f">Despesa real (R$)<input id="oc5" inputmode="decimal" value="${String(o.despesa_real).replace(".", ",")}"></label></div>
+      <button class="btn red" id="osave">Salvar orçamento</button>`;
+    $("#dlg").classList.remove("hidden"); $("#fx").onclick = fechar;
+    $("#osave").onclick = async () => {
+      const row = { job_id: S.job, codigo: $("#oc1").value.trim().toUpperCase(), descricao: $("#oc2").value.trim(), valor_aprovado: dec($("#oc3").value) ?? 0, valor_sea: dec($("#oc4").value) ?? 0, despesa_real: dec($("#oc5").value) ?? 0 };
+      if (!row.codigo) return toast("Informe o código.", true);
+      const r = o.id ? await sb.from("campo_orcamentos").update(row).eq("id", o.id) : await sb.from("campo_orcamentos").insert(row);
+      if (ok(r, "Orçamento salvo")) { fechar(); custos(); }
+    };
+  };
+  $("#onovo").onclick = () => editarOrc(null);
+  $("#main").querySelectorAll("[data-oe]").forEach((b) => b.onclick = () => editarOrc((oc || []).find((o) => o.id === b.dataset.oe)));
+}
+
+/* ---------- CACHÊS DA EQUIPE (financeiro, modelo visitas) ---------- */
+async function cachesEquipe() {
+  const out = []; let de = 0;
+  for (;;) {
+    const { data } = await sb.from("campo_v_diarias").select("promotor,equipe_nome,funcao,valor,pago_em,status,data").eq("job_id", S.job).not("visita_id", "is", null).range(de, de + 999);
+    out.push(...(data || [])); if (!data || data.length < 1000) break; de += 1000;
+  }
+  const hoje = hojeISO(), pes = {};
+  out.filter((d) => d.status === "Realizada").forEach((d) => {
+    const k = d.promotor || d.equipe_nome || "—"; const p = (pes[k] ||= { nome: k, cad: !!d.promotor, dias: 0, total: 0, pago: 0, aPagar: 0, prox: null });
+    p.dias++; p.total += Number(d.valor || 0);
+    if (d.pago_em && d.pago_em <= hoje) p.pago += Number(d.valor || 0); else { p.aPagar += Number(d.valor || 0); if (d.pago_em && (!p.prox || d.pago_em < p.prox)) p.prox = d.pago_em; }
+  });
+  const ls = Object.values(pes).sort((a, b) => b.total - a.total);
+  const tot = ls.reduce((a, p) => ({ t: a.t + p.total, p: a.p + p.pago, a: a.a + p.aPagar }), { t: 0, p: 0, a: 0 });
+  $("#main").insertAdjacentHTML("beforeend", `<div class="card"><div class="hd"><h2>Cachês da equipe nas visitas</h2><small>diárias realizadas · ${brl(tot.t)} no total · ${brl(tot.p)} pagos · ${brl(tot.a)} a pagar</small></div><div class="scroll">
+    <table class="stack"><thead><tr><th>Pessoa</th><th class="n">Diárias</th><th class="n">Total</th><th class="n">Pago</th><th class="n">A pagar</th><th>Próximo pagamento</th></tr></thead><tbody>
+    ${ls.map((p) => `<tr><td><b>${esc(p.nome)}</b>${p.cad ? "" : ' <span class="muted">(sem cadastro)</span>'}</td><td class="n">${p.dias}</td><td class="n">${brl(p.total)}</td><td class="n">${brl(p.pago)}</td><td class="n">${p.aPagar ? brl(p.aPagar) : ""}</td><td>${p.prox ? C.data(p.prox) : ""}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">Sem diárias realizadas.</td></tr>'}
+    </tbody></table></div><div class="bd muted">Quem tem cadastro no sistema também entra no fluxo de nota fiscal acima. Quem veio só da planilha aparece aqui com o cachê e a data de pagamento da planilha.</div></div>`);
+}
+
+/* ---------- IMPORTAR PLANILHA DO CLIENTE ---------- */
+function cardImportarPlanilha() {
+  const j = jobAtual();
+  if (j.modelo !== "visitas") return "";
+  return `<div class="card" id="impcard"><div class="hd"><h2>Importar planilha do cliente</h2><small>${esc(j.cliente)} · formato do cronograma TotalPass</small></div><div class="bd" style="display:grid;gap:10px">
+    <p class="muted" style="margin:0">Escolha o arquivo .xlsx. O sistema lê as abas <b>PAINEL GERAL</b> (pacotes contratados), <b>CRONOGRAMA</b> (visitas, equipe, cachês e links), <b>BRINDES</b>, <b>MATERIAL TP</b>, <b>COLIGADAS</b>, <b>LOGÍSTICA</b>, <b>KM</b> e <b>ORÇ. APROVADOS</b>.
+      Pode importar de novo quando a planilha mudar: visitas são atualizadas, não duplicadas. CPF, RG e endereço da equipe (aba TIME DE CAMPO) não são importados.</p>
+    ${seletorJob()}
+    <label class="doc" id="limp"><span>Planilha (.xlsx)</span><span id="simp">+ Escolher arquivo</span><input type="file" accept=".xlsx" id="fimp"></label>
+    <div id="pimp"></div></div></div>`;
+}
+function ligaImportarPlanilha(voltar) {
+  const f = $("#fimp"); if (!f) return;
+  f.onchange = async (e) => {
+    const arq = e.target.files[0]; if (!arq) return;
+    $("#simp").textContent = "Lendo a planilha…";
+    let res;
+    try { res = Planilha.totalpass(await Planilha.ler(arq)); }
+    catch (err) { $("#simp").textContent = "+ Escolher arquivo"; return toast(err.message || "Não consegui ler a planilha.", true); }
+    const D = res.dados, cont = (st) => D.visitas.filter((v) => v.st === st).length;
+    const pac = {}; D.visitas.forEach((v) => Object.entries(v.pc || {}).forEach(([k, q]) => (pac[k] = (pac[k] || 0) + q)));
+    $("#limp").classList.add("ok"); $("#simp").textContent = "✓ " + arq.name;
+    $("#pimp").innerHTML = `<div class="box" style="display:grid;gap:6px">
+      <b>Encontrado na planilha</b>
+      <span>${n(D.visitas.length)} visitas: ${n(cont("Realizada"))} realizadas, ${n(cont("Agendada") + cont("Nova data"))} agendadas, ${n(cont("Cancelada") + cont("Cancelada CC"))} canceladas</span>
+      <span>Pacotes: ${D.pacotes.map((p) => `${esc(p.nome)} ${n(pac[p.nome] || 0)} de ${n(p.contratado)}`).join(" · ")}</span>
+      <span>${n(D.visitas.reduce((a, v) => a + (v.eq || []).length, 0))} pessoas escaladas · ${n(D.mov.length)} movimentos de brindes e materiais · ${n(D.log.length)} lançamentos de logística · ${n(D.orc.length)} orçamentos</span>
+      ${res.avisos.map((a) => `<span class="chip warn">${esc(a)}</span>`).join("")}
+      <button class="btn red" id="bimpx">Importar para ${esc(jobAtual().cliente)} · ${esc(jobAtual().nome)}</button></div>`;
+    $("#bimpx").onclick = async () => {
+      const b = $("#bimpx"); b.disabled = true; b.textContent = "Importando… pode levar até um minuto";
+      const { data, error } = await sb.rpc("campo_importar_planilha", { p_job: S.job, p: D });
+      if (error) { b.disabled = false; b.textContent = "Tentar de novo"; return toast(error.message, true); }
+      toast(`Importado: ${n(data.visitas)} visitas, ${n(data.equipe)} pessoas, ${n(data.movimentos)} movimentos, ${n(data.logistica)} logística, ${n(data.orcamentos)} orçamentos`);
+      await carregarJobs(); abrir("painel");
+    };
+  };
+  const s = $("#impcard #sj"); if (s) s.onchange = () => { S.job = s.value; voltar(); };
 }
 
 /* ---------- USUÁRIOS ---------- */

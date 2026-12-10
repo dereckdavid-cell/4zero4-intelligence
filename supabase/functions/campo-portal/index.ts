@@ -1,5 +1,6 @@
 // Portal do cliente (somente leitura), aberto pelo link do job (?p=TOKEN).
 // Ações: (padrão) resumo da ação · fotos (fotos de diárias escolhidas, ex.: um bar)
+// Modelo "visitas" (ex.: TotalPass): pacotes, visitas e registro; ação fotos_visitas (fotos e vídeo de visitas escolhidas)
 // Não expõe dados pessoais de promotores.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
@@ -25,6 +26,47 @@ async function assinar(db: ReturnType<typeof adm>, fs: any[], cod: Map<string, a
   return out;
 }
 
+const CAMPOS_VISITA = "id,codigo,empresa,endereco,regional,cidade,data,horario,status,acao,tipo,tema,funcionarios,atendidos,cadastros,brindes,diarias,pacotes,relatorio,links,video,fotos,checkins,registrado_em,pdv_id";
+
+async function portalVisitas(db: ReturnType<typeof adm>, job: any, b: any) {
+  const vis: any[] = [];
+  for (let de = 0; de < 20000; de += 1000) {
+    const { data } = await db.from("campo_v_visitas").select(CAMPOS_VISITA).eq("job_id", job.id).order("data", { ascending: true }).order("codigo").range(de, de + 999);
+    vis.push(...(data || [])); if (!data || data.length < 1000) break;
+  }
+  if (b.acao === "fotos_visitas") {
+    const pedir = new Set((Array.isArray(b.visitas) ? b.visitas : []).slice(0, 30));
+    const alvo = vis.filter((v: any) => pedir.has(v.id));
+    if (!alvo.length) return json({ fotos: [], videos: [] });
+    const { data: ds } = await db.from("campo_diarias").select("id,visita_id").in("visita_id", alvo.map((v: any) => v.id));
+    const dv = new Map((ds || []).map((d: any) => [d.id, d.visita_id]));
+    const { data: fs } = dv.size ? await db.from("campo_fotos").select("diaria_id,tipo,arquivo,em").in("diaria_id", [...dv.keys()]).order("em").limit(200) : { data: [] };
+    const vmap = new Map(alvo.map((v: any) => [v.id, v]));
+    const cod = new Map([...dv.entries()].map(([d, v]) => [d, { codigo: (vmap.get(v) as any)?.codigo, pdv: (vmap.get(v) as any)?.empresa }]));
+    const fotos = (await assinar(db, fs || [], cod)).map((f) => ({ ...f, visita_id: dv.get(f.diaria_id) }));
+    const vids = alvo.filter((v: any) => v.video);
+    const { data: us } = vids.length ? await db.storage.from("campo").createSignedUrls(vids.map((v: any) => v.video), 3600) : { data: [] };
+    const videos = (us || []).map((u: any, i: number) => ({ url: u?.signedUrl, visita_id: vids[i].id })).filter((x: any) => x.url);
+    return json({ fotos, videos });
+  }
+  const { data: pc } = await db.from("campo_v_pacotes").select("nome,contratado,agendado,realizado,a_realizar,cancelado,saldo,ordem").eq("job_id", job.id).order("ordem");
+  const { data: it } = await db.from("campo_v_itens").select("nome,grupo,saidas,ordem").eq("job_id", job.id).order("ordem");
+  const vmap = new Map(vis.map((v: any) => [v.id, v]));
+  const { data: fs0 } = await db.from("campo_fotos").select("diaria_id,tipo,arquivo,em,campo_diarias!inner(job_id,visita_id)")
+    .eq("campo_diarias.job_id", job.id).not("campo_diarias.visita_id", "is", null).eq("tipo", "Ativação").order("em", { ascending: false }).limit(36);
+  const fs = (fs0 || []).map((f: any) => ({ diaria_id: f.diaria_id, tipo: f.tipo, arquivo: f.arquivo, em: f.em, visita_id: f.campo_diarias?.visita_id }));
+  const dv = new Map(fs.map((f: any) => [f.diaria_id, f.visita_id]));
+  const cod = new Map([...dv.entries()].map(([d, v]) => [d, { codigo: (vmap.get(v) as any)?.codigo, pdv: (vmap.get(v) as any)?.empresa }]));
+  return json({
+    job, modelo: "visitas",
+    pacotes: pc || [],
+    itens: (it || []).filter((x: any) => x.saidas > 0),
+    visitas: vis.map((v: any) => { const { pdv_id, ...r } = v; return { ...r, empresa_id: pdv_id }; }),
+    fotos: (await assinar(db, fs || [], cod)).map((f) => ({ ...f, visita_id: dv.get(f.diaria_id) })),
+    gerado_em: new Date().toISOString(),
+  });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
@@ -33,9 +75,11 @@ Deno.serve(async (req) => {
     const token = String(b.token || "");
     if (!/^[a-f0-9]{32}$/.test(token)) return json({ erro: "Link inválido." }, 404);
     const { data: job } = await db.from("campo_jobs")
-      .select("id,codigo,cliente,marca,nome,canal,mecanica,regra_qtd,brinde,inicio,fim,meta_brindes,status")
+      .select("id,codigo,cliente,marca,nome,canal,mecanica,regra_qtd,brinde,inicio,fim,meta_brindes,status,modelo")
       .eq("portal_token", token).maybeSingle();
     if (!job || job.status === "Cancelado") return json({ erro: "Link inválido ou desativado." }, 404);
+
+    if (job.modelo === "visitas") return await portalVisitas(db, job, b);
 
     const { data: ds } = await db.from("campo_v_diarias")
       .select("id,codigo,data,hora_inicio,status,pdv_id,pdv,endereco,praca,uf,regra_qtd,vendas_total,brindes_entregues,saldo_inicial,reposicoes,saldo_atual,checkin_em,fotos")

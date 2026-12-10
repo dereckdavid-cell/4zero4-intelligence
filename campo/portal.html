@@ -116,13 +116,109 @@ function render() {
   document.getElementById("ff").onchange = (e) => { f.fim = e.target.value; render(); };
 }
 
+/* ---------- modelo visitas em empresas (ex.: TotalPass) ---------- */
+let fv = { reg: "", emp: "", tipo: "", st: "", ini: "", fim: "", q: "" }, midia = null;
+function renderVisitas() {
+  const j = R.job, V = R.visitas;
+  const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+  const filtra = (v) => (!fv.reg || v.regional === fv.reg) && (!fv.emp || v.empresa_id === fv.emp) && (!fv.tipo || v.tipo === fv.tipo) && (!fv.st || v.status === fv.st)
+    && (!fv.ini || (v.data && v.data >= fv.ini)) && (!fv.fim || (v.data && v.data <= fv.fim)) && (!fv.q || (v.empresa || "").toLowerCase().includes(fv.q.toLowerCase()));
+  const vs = V.filter(filtra);
+  const real = vs.filter((v) => v.status === "Realizada"), ag = vs.filter((v) => v.status === "Agendada" || v.status === "Nova data"), canc = vs.filter((v) => v.status.startsWith("Cancelada"));
+  const soma = (arr, k) => arr.reduce((a, v) => a + (Number(v[k]) || 0), 0);
+  const P = R.pacotes, tot = { c: soma(P, "contratado"), ag: soma(P, "agendado"), re: soma(P, "realizado"), s: soma(P, "saldo") };
+  const hoje = new Date().toLocaleDateString("sv-SE");
+  const prox = V.filter((v) => (v.status === "Agendada" || v.status === "Nova data") && v.data && v.data >= hoje).slice(0, 12);
+  const grupo = (arr, k) => { const g = {}; arr.forEach((v) => { const x = v[k] || "—"; g[x] = (g[x] || 0) + 1; }); return Object.entries(g).sort((a, b) => b[1] - a[1]); };
+  const porReg = grupo(real, "regional"), porTipo = grupo(real, "tipo");
+  const meses = {}; real.forEach((v) => { if (!v.data) return; const m = v.data.slice(0, 7); meses[m] = (meses[m] || 0) + (v.diarias || 0); });
+  const ms = Object.entries(meses).sort(); const mxm = Math.max(1, ...ms.map(([, x]) => x));
+  const regs = [...new Set(V.map((v) => v.regional).filter(Boolean))].sort(), tipos = [...new Set(V.map((v) => v.tipo).filter(Boolean))].sort();
+  const emps = [...new Map(V.filter((v) => v.empresa_id).map((v) => [v.empresa_id, v.empresa])).entries()].sort((a, b) => (a[1] || "").localeCompare(b[1] || ""));
+  const barra = (lab, x, mx, extra = "") => `<div class="bar" style="grid-template-columns:150px 1fr 70px"><b>${esc(lab)}</b><i style="width:${Math.max(1, (x / mx) * 100)}%"></i><span class="n" style="text-align:right">${n(x)}${extra}</span></div>`;
+  const chipSt = (st) => `<span class="chip ${st === "Realizada" ? "ok" : st.startsWith("Cancelada") ? "bad" : st === "Nova data" ? "warn" : ""}">${esc(st)}</span>`;
+  const daEmp = fv.emp ? V.filter((v) => v.empresa_id === fv.emp && filtra({ ...v, empresa_id: fv.emp })) : [];
+  const SP = (u) => /sharepoint|onedrive/i.test(u || "");
+  const linksV = (v) => Object.entries(v.links || {}).filter(([k, u]) => k !== "orientacao_video" && /^https?:/.test(u)).map(([k, u]) => `<a class="btn sec" style="min-height:30px;padding:4px 10px;font-size:12px" href="${esc(u)}" target="_blank" rel="noopener">${esc({ foto_checkin: "Check-in", foto_1: "Foto 1", foto_2: "Foto 2", foto_3: "Foto 3", video: "Vídeo", relatorio: "Relatório" }[k] || k)} ↗</a>`).join(" ");
+  m.innerHTML = `
+  <div class="row" style="justify-content:space-between;align-items:flex-end">
+    <div><div class="eyebrow">${esc(j.cliente)} · ${esc(j.nome)}</div><h1>Acompanhamento das visitas</h1>
+    <div class="muted">${esc(j.mecanica || "")}</div></div>
+    <div class="filtros">
+      <label>Regional<select id="vreg"><option value="">Todas</option>${regs.map((x) => `<option ${fv.reg === x ? "selected" : ""}>${esc(x)}</option>`).join("")}</select></label>
+      <label>Empresa<select id="vemp"><option value="">Todas</option>${emps.map(([id, nm]) => `<option value="${esc(id)}" ${fv.emp === id ? "selected" : ""}>${esc(nm)}</option>`).join("")}</select></label>
+      <label>Tipo<select id="vtipo"><option value="">Todos</option>${tipos.map((x) => `<option ${fv.tipo === x ? "selected" : ""}>${esc(x)}</option>`).join("")}</select></label>
+      <label>Status<select id="vst"><option value="">Todos</option>${["Agendada", "Realizada", "Nova data", "Cancelada", "Cancelada CC"].map((x) => `<option ${fv.st === x ? "selected" : ""}>${x}</option>`).join("")}</select></label>
+      <label>De<input type="date" id="vini" value="${fv.ini}"></label><label>Até<input type="date" id="vfim" value="${fv.fim}"></label>
+    </div></div>
+  <section class="kpis">
+    <div class="kpi"><span>Diárias contratadas</span><b>${n(tot.c)}</b><small>${n(tot.ag)} agendadas · saldo ${n(tot.s)}</small></div>
+    <div class="kpi"><span>Diárias realizadas</span><b>${n(tot.re)}</b><small>${pct(tot.re, tot.c)}% do contrato</small></div>
+    <div class="kpi"><span>Visitas realizadas</span><b>${n(real.length)}</b><small>${n(ag.length)} agendadas · ${n(canc.length)} canceladas</small></div>
+    <div class="kpi"><span>Empresas atendidas</span><b>${n(new Set(real.map((v) => v.empresa_id)).size)}</b><small>${n(soma(real, "funcionarios"))} colaboradores nas empresas</small></div>
+    <div class="kpi"><span>Pessoas atendidas</span><b>${n(soma(real, "atendidos"))}</b><small>${n(soma(real, "cadastros"))} cadastros no app</small></div>
+    <div class="kpi"><span>Brindes entregues</span><b>${n(soma(real, "brindes"))}</b><small>registrados no app</small></div>
+  </section>
+  <div class="card"><div class="hd"><h2>Diárias por pacote</h2><small>contrato inteiro, sem filtro</small></div><div class="scroll"><table><thead><tr><th>Pacote</th><th class="n">Contratado</th><th class="n">Agendado</th><th class="n">Realizado</th><th class="n">A realizar</th><th class="n">Canceladas</th><th class="n">Saldo</th><th style="width:30%">Uso do pacote</th></tr></thead><tbody>
+    ${P.map((p) => `<tr><td><b>${esc(p.nome)}</b></td><td class="n">${n(p.contratado)}</td><td class="n">${n(p.agendado)}</td><td class="n">${n(p.realizado)}</td><td class="n">${n(p.a_realizar)}</td><td class="n">${n(p.cancelado)}</td>
+      <td class="n" style="${p.saldo < 0 ? "color:var(--red);font-weight:700" : ""}">${p.saldo < 0 ? n(-p.saldo) + " acima do contratado" : n(p.saldo)}</td>
+      <td><div style="background:var(--line);border-radius:6px;height:12px;overflow:hidden;display:flex"><i style="background:var(--red);width:${Math.min(100, pct(p.realizado, p.contratado || p.agendado))}%"></i><i style="background:var(--gold);width:${Math.max(0, Math.min(100, pct(p.agendado, p.contratado || p.agendado)) - Math.min(100, pct(p.realizado, p.contratado || p.agendado)))}%"></i></div><small class="muted">${pct(p.realizado, p.contratado)}% realizado · ${pct(p.agendado, p.contratado)}% agendado</small></td></tr>`).join("")}
+  </tbody></table></div></div>
+  ${fv.emp ? `<div class="card" style="border-color:var(--red)"><div class="hd" style="background:var(--red)"><h2>${esc(daEmp[0]?.empresa || "Empresa")}</h2><small style="color:#fff">${esc(daEmp[0]?.endereco || "")}</small></div><div class="bd" style="display:grid;gap:14px">
+    <section class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+      <div class="kpi"><span>Visitas</span><b>${n(daEmp.filter((v) => v.status === "Realizada").length)} / ${n(daEmp.length)}</b><small>realizadas / no filtro</small></div>
+      <div class="kpi"><span>Diárias</span><b>${n(soma(daEmp.filter((v) => v.status === "Realizada"), "diarias"))}</b></div>
+      <div class="kpi"><span>Pessoas atendidas</span><b>${n(soma(daEmp, "atendidos"))}</b><small>${n(soma(daEmp, "cadastros"))} cadastros</small></div>
+      <div class="kpi"><span>Colaboradores</span><b>${n(Math.max(0, ...daEmp.map((v) => v.funcionarios || 0)))}</b></div>
+    </section>
+    ${daEmp.map((v) => `<div style="border-bottom:1px solid var(--line);padding-bottom:12px;display:grid;gap:6px">
+      <div class="row" style="justify-content:space-between"><b>${C.data(v.data)} · ${esc(v.horario || "")} · ${esc(v.tipo || v.acao || "")}</b>${chipSt(v.status)}</div>
+      <div class="muted">${esc(v.tema || "")}${v.pacotes ? " · " + esc(v.pacotes) + " diária(s)" : ""}</div>
+      ${v.atendidos != null || v.cadastros != null ? `<div>Atendidos: <b>${n(v.atendidos || 0)}</b> · Cadastros: <b>${n(v.cadastros || 0)}</b> · Brindes: <b>${n(v.brindes || 0)}</b></div>` : ""}
+      ${v.relatorio ? `<div class="oc">${esc(v.relatorio)}</div>` : ""}
+      <div class="row" style="gap:6px">${linksV(v)}</div></div>`).join("")}
+    <div><h2 style="margin-bottom:8px">Fotos e vídeos</h2>${midia === null ? '<p class="muted">Carregando…</p>' : `
+      <div class="gal">${midia.fotos.map((p) => `<a href="${esc(p.url)}" target="_blank" rel="noopener"><img src="${esc(p.url)}" alt="${esc(p.tipo)}" loading="lazy"></a>`).join("")}</div>
+      ${midia.videos.map((x) => `<video src="${esc(x.url)}" controls preload="metadata" style="max-width:360px;width:100%;border-radius:8px;margin-top:8px"></video>`).join("")}
+      ${!midia.fotos.length && !midia.videos.length ? '<p class="muted">Sem fotos no sistema. Visitas importadas da planilha têm os links acima.</p>' : ""}`}</div>
+  </div></div>` : ""}
+  <div class="cols">
+    <div class="card"><div class="hd"><h2>Próximas visitas</h2><small>${n(prox.length)} a seguir</small></div><div class="bd" style="display:grid;gap:6px">
+      ${prox.map((v) => `<div class="oc"><b>${C.data(v.data)}</b> · ${esc(v.horario || "")}<br><button class="btn min" style="padding:0;min-height:0;text-align:left" data-emp="${esc(v.empresa_id)}">${esc(v.empresa || "")}</button> <span class="muted">${esc(v.regional || "")} · ${esc(v.tipo || "")}</span></div>`).join("") || '<p class="muted">Nenhuma visita agendada daqui para frente.</p>'}
+    </div></div>
+    <div class="card"><div class="hd"><h2>Diárias realizadas por mês</h2></div><div class="bd">${ms.map(([mm, x]) => barra(mm.split("-").reverse().join("/"), x, mxm)).join("") || '<p class="muted">Sem visitas realizadas no filtro.</p>'}</div></div>
+  </div>
+  <div class="cols">
+    <div class="card"><div class="hd"><h2>Visitas realizadas por regional</h2></div><div class="bd">${porReg.map(([x, q]) => barra(x, q, porReg[0][1])).join("") || '<p class="muted">—</p>'}</div></div>
+    <div class="card"><div class="hd"><h2>Por tipo de visita</h2></div><div class="bd">${porTipo.map(([x, q]) => barra(x, q, porTipo[0][1])).join("") || '<p class="muted">—</p>'}</div></div>
+  </div>
+  <div class="card"><div class="hd"><h2>Visitas</h2><small>${n(vs.length)} no filtro</small></div><div class="bd" style="padding-bottom:0"><input id="vq" placeholder="Buscar empresa" value="${esc(fv.q)}" style="max-width:320px"></div><div class="scroll">
+    <table class="stack"><thead><tr><th>Data</th><th>Empresa</th><th>Regional</th><th>Tipo</th><th>Tema</th><th class="n">Diárias</th><th class="n">Atendidos</th><th class="n">Cadastros</th><th>Status</th></tr></thead><tbody>
+    ${[...vs].reverse().slice(0, 300).map((v) => `<tr><td>${C.data(v.data)}</td><td><button class="btn min" style="padding:0;min-height:0;text-align:left" data-emp="${esc(v.empresa_id)}">${esc(v.empresa || "")}</button></td><td>${esc(v.regional || "")}</td><td>${esc(v.tipo || "")}</td><td class="muted">${esc(v.tema || "")}</td>
+      <td class="n">${n(v.diarias)}</td><td class="n">${v.atendidos == null ? "—" : n(v.atendidos)}</td><td class="n">${v.cadastros == null ? "—" : n(v.cadastros)}</td><td>${chipSt(v.status)}</td></tr>`).join("")}
+    </tbody></table></div>${vs.length > 300 ? '<p class="muted" style="padding:0 16px 12px">Mostrando as 300 mais recentes. Use os filtros para ver outras.</p>' : ""}</div>
+  ${R.itens.length || R.fotos.length ? `<div class="cols">
+    ${R.itens.length ? `<div class="card"><div class="hd"><h2>Brindes e materiais entregues</h2><small>contrato inteiro</small></div><div class="bd">${R.itens.map((i) => barra(i.nome, i.saidas, Math.max(...R.itens.map((x) => x.saidas)))).join("")}</div></div>` : ""}
+    ${R.fotos.length ? `<div class="card"><div class="hd"><h2>Fotos recentes</h2></div><div class="bd"><div class="gal">${R.fotos.map((p) => `<a href="${esc(p.url)}" target="_blank" rel="noopener" title="${esc(p.pdv || "")}"><img src="${esc(p.url)}" alt="${esc(p.pdv || "")}" loading="lazy"></a>`).join("")}</div></div></div>` : ""}
+  </div>` : ""}`;
+  const liga = (id, k) => { const el = document.getElementById(id); if (el) el.onchange = (e) => { fv[k] = e.target.value; if (k === "emp") return porEmp(e.target.value); renderVisitas(); }; };
+  [["vreg", "reg"], ["vemp", "emp"], ["vtipo", "tipo"], ["vst", "st"], ["vini", "ini"], ["vfim", "fim"]].forEach(([a, b]) => liga(a, b));
+  const q = document.getElementById("vq"); q.oninput = () => { fv.q = q.value; clearTimeout(q._t); q._t = setTimeout(() => { renderVisitas(); const x = document.getElementById("vq"); x.focus(); x.setSelectionRange(x.value.length, x.value.length); }, 350); };
+  m.querySelectorAll("[data-emp]").forEach((b) => b.onclick = () => porEmp(b.dataset.emp));
+}
+async function porEmp(id) {
+  fv.emp = id; midia = null; renderVisitas(); window.scrollTo({ top: 0, behavior: "smooth" }); if (!id) return;
+  const r = await C.fn("campo-portal", { token, acao: "fotos_visitas", visitas: R.visitas.filter((v) => v.empresa_id === id).map((v) => v.id) });
+  if (fv.emp === id) { midia = { fotos: r.fotos || [], videos: r.videos || [] }; renderVisitas(); }
+}
+
 (async () => {
   if (!token) { m.innerHTML = '<div class="card"><div class="bd">Link incompleto. Peça o link do portal à equipe da SEA.</div></div>'; return; }
   R = await C.fn("campo-portal", { token });
   if (R.erro) { m.innerHTML = `<div class="card"><div class="bd">${esc(R.erro)}</div></div>`; return; }
-  document.getElementById("cli").textContent = `Portal do cliente · ${R.job.cliente} / ${R.job.marca || ""}`;
+  document.getElementById("cli").textContent = `Portal do cliente · ${R.job.cliente}${R.job.marca && R.job.marca !== R.job.cliente ? " / " + R.job.marca : ""}`;
   document.getElementById("upd").textContent = "Atualizado em " + new Date(R.gerado_em).toLocaleString("pt-BR");
-  render();
+  R.modelo === "visitas" ? renderVisitas() : render();
 })();
 }
 </script>
