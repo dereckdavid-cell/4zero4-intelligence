@@ -62,11 +62,19 @@ async function portalVisitas(db: ReturnType<typeof adm>, job: any, b: any) {
   const fs = (fs0 || []).map((f: any) => ({ diaria_id: f.diaria_id, tipo: f.tipo, arquivo: f.arquivo, em: f.em, visita_id: f.campo_diarias?.visita_id }));
   const dv = new Map(fs.map((f: any) => [f.diaria_id, f.visita_id]));
   const cod = new Map([...dv.entries()].map(([d, v]) => [d, { codigo: (vmap.get(v) as any)?.codigo, pdv: (vmap.get(v) as any)?.empresa }]));
+  // time de campo das visitas de amanhã em diante (nome e cargo), para o cliente saber quem vai
+  const amanha = new Date(Date.now() + 864e5).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+  const futuras = vis.filter((v: any) => (v.status === "Agendada" || v.status === "Nova data") && v.data && v.data >= amanha).map((v: any) => v.id);
+  const equipe = new Map<string, any[]>();
+  if (futuras.length) {
+    const { data: eqs } = await db.from("campo_diarias").select("visita_id,funcao,equipe_nome,campo_promotores(nome)").in("visita_id", futuras.slice(0, 500));
+    (eqs || []).forEach((d: any) => { const nome = d.campo_promotores?.nome || d.equipe_nome; if (!nome) return; const l = equipe.get(d.visita_id) || []; l.push({ funcao: d.funcao || "Promotor", nome }); equipe.set(d.visita_id, l); });
+  }
   return json({
     job, modelo: "visitas",
     pacotes: pc || [],
     itens: (it || []).filter((x: any) => x.saidas > 0),
-    visitas: vis.map((v: any) => { const { pdv_id, ...r } = v; return { ...r, empresa_id: pdv_id }; }),
+    visitas: vis.map((v: any) => { const { pdv_id, ...r } = v; return { ...r, empresa_id: pdv_id, ...(equipe.has(v.id) ? { equipe: equipe.get(v.id) } : {}) }; }),
     fotos: (await assinar(db, fs || [], cod)).map((f) => ({ ...f, visita_id: dv.get(f.diaria_id) })),
     gerado_em: new Date().toISOString(),
   });

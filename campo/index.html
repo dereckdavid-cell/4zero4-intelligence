@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SEA Campo · Backoffice</title>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Montserrat:wght@800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="campo.css?v=20261211a">
+<link rel="stylesheet" href="campo.css?v=20261211b">
 <style>
 .wrap{display:flex;flex-wrap:wrap;min-height:100vh}
 aside{flex:1 1 220px;max-width:250px;background:var(--lat);color:var(--on-lat);border-right:1px solid var(--line);padding:22px 14px;display:flex;flex-direction:column;gap:6px}
@@ -20,7 +20,7 @@ main{flex:999 1 560px;padding:24px clamp(16px,3vw,32px);display:grid;gap:18px;al
 #login{max-width:400px;margin:12vh auto;padding:0 16px;display:grid;gap:12px}
 @media(max-width:700px){aside{max-width:none;flex-basis:100%;flex-direction:row;flex-wrap:wrap;padding:12px}aside .logo{flex-basis:100%;padding:0 4px 4px}aside .eu{display:none}}
 </style>
-<script src="config.js?v=20261211a"></script>
+<script src="config.js?v=20261211b"></script>
 <script>window.CAMPO.tema(window.CAMPO.TEMA_SEA);</script>
 </head>
 <body>
@@ -39,14 +39,14 @@ main{flex:999 1 560px;padding:24px clamp(16px,3vw,32px);display:grid;gap:18px;al
   </div>
 </div>
 <div class="wrap hidden" id="sis">
-  <aside><div class="logo" id="alogo"><img src="../assets/logo-sea.png?v=20261211a" alt="SEA"><span>CAMPO</span></div><nav id="menu" style="display:contents"></nav>
+  <aside><div class="logo" id="alogo"><img src="../assets/logo-sea.png?v=20261211b" alt="SEA"><span>CAMPO</span></div><nav id="menu" style="display:contents"></nav>
     <div class="eu" id="eu"></div><button id="sair" style="font-size:13px">Sair</button></aside>
   <main id="main"></main>
 </div>
 <div id="dlg" class="dlg hidden"><div id="dlgc"></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="planilha.js?v=20261211a"></script>
+<script src="planilha.js?v=20261211b"></script>
 <script>
 {
 const C = window.CAMPO, esc = C.esc, n = C.n, $ = (s) => document.querySelector(s);
@@ -403,8 +403,8 @@ async function promotores() {
       </tbody></table></div></div>
     <div class="card"><div class="hd"><h2>Convites em aberto</h2></div><div class="scroll">
       <table class="stack"><thead><tr><th>Nome</th><th>Praça</th><th>Situação</th><th>Vence</th><th></th></tr></thead><tbody>
-      ${(cv || []).filter((c) => c.status !== "Cancelado").map((c) => `<tr><td><b>${esc(c.nome)}</b><br><span class="muted">${esc(c.whatsapp || "")}</span></td><td>${esc(c.campo_pracas?.nome || "")}</td><td>${chip(c.status)}</td><td>${new Date(c.expira_em).toLocaleDateString("pt-BR")}</td>
-        <td class="row"><a class="btn" target="_blank" rel="noopener" href="${zap(c.whatsapp, `Olá, ${c.nome.split(" ")[0]}! Aqui é a equipe SEA. Você foi convidado para uma ação de campo. Faça seu cadastro por este link: ${BASE}promotor.html?c=${c.token}`)}">WhatsApp</a>
+      ${(cv || []).filter((c) => c.status !== "Cancelado").map((c) => `<tr><td><b>${esc(c.nome)}</b><br>${ed ? `<span class="row" style="gap:4px;flex-wrap:nowrap;margin-top:4px"><input data-wz="${c.id}" inputmode="tel" placeholder="WhatsApp com DDD" value="${esc(c.whatsapp || "")}" style="max-width:170px;padding:6px 8px"><button class="btn sec" data-wzs="${c.id}" style="padding:4px 10px">Salvar</button></span>` : `<span class="muted">${esc(c.whatsapp || "")}</span>`}</td><td>${esc(c.campo_pracas?.nome || "")}</td><td>${chip(c.status)}</td><td>${new Date(c.expira_em).toLocaleDateString("pt-BR")}</td>
+        <td class="row">${!c.whatsapp ? '<span class="muted" style="font-size:12px">Informe o WhatsApp para enviar</span>' : ""}<a class="btn${c.whatsapp ? "" : " hidden"}" target="_blank" rel="noopener" href="${zap(c.whatsapp, `Olá, ${c.nome.split(" ")[0]}! Aqui é a equipe SEA. Você foi convidado para uma ação de campo. Faça seu cadastro por este link: ${BASE}promotor.html?c=${c.token}`)}">WhatsApp</a>
         <button class="btn sec" data-cl="${c.token}">Copiar link</button>${ed ? `<button class="btn min" data-cc="${c.id}">Cancelar</button>` : ""}</td></tr>`).join("") || '<tr><td class="muted" colspan="5">Nenhum convite em aberto.</td></tr>'}
       </tbody></table></div></div>
     ${jobAtual()?.modelo === "visitas" ? '<div id="formsEq"></div>' : ""}`;
@@ -416,6 +416,11 @@ async function promotores() {
     if (ok(await sb.from("campo_convites").insert({ nome, whatsapp: $("#cw").value, email: $("#ce").value || null, praca_id: Number($("#cp").value), job_id: S.job }), "Convite criado: envie pelo WhatsApp")) promotores();
   };
   $("#main").querySelectorAll("[data-cl]").forEach((b) => b.onclick = () => copiar(`${BASE}promotor.html?c=${b.dataset.cl}`));
+  $("#main").querySelectorAll("[data-wzs]").forEach((b) => b.onclick = async () => {
+    const v = $(`[data-wz="${b.dataset.wzs}"]`).value.replace(/\D/g, "");
+    if (v.length < 10) return toast("Informe o WhatsApp com DDD.", true);
+    if (ok(await sb.from("campo_convites").update({ whatsapp: v }).eq("id", b.dataset.wzs), "WhatsApp salvo")) promotores();
+  });
   $("#main").querySelectorAll("[data-cc]").forEach((b) => b.onclick = async () => { if (ok(await sb.from("campo_convites").update({ status: "Cancelado" }).eq("id", b.dataset.cc), "Convite cancelado")) promotores(); });
   $("#main").querySelectorAll("[data-p]").forEach((b) => b.onclick = () => abrirPromotor((ps || []).find((p) => p.id === b.dataset.p)));
 }

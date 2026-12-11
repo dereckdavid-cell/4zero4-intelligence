@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Portal do cliente · SEA</title>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Montserrat:wght@800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="campo.css?v=20261211a">
+<link rel="stylesheet" href="campo.css?v=20261211b">
 <style>
 header{background:var(--lat);color:var(--on-lat);padding:16px max(4vw,16px);border-bottom:4px solid var(--gold);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
 header .logo{font:900 20px Montserrat,sans-serif}header .logo b{color:var(--on-lat-mut)}
@@ -13,8 +13,8 @@ header .sub{font-size:13px;color:var(--on-lat-mut)}
 main{max-width:1280px;margin:0 auto;padding:24px max(4vw,16px) 48px;display:grid;gap:18px}
 .eyebrow{color:var(--red-txt);font-weight:700;font-size:13px;text-transform:uppercase}
 .filtros{display:flex;gap:8px;flex-wrap:wrap}
-.filtros label{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);display:grid;gap:4px}
-.filtros select,.filtros input{border:1.5px solid var(--line);min-width:150px;color:var(--ink);font-weight:600;text-transform:none;letter-spacing:0}.filtros select:focus,.filtros input:focus{border-color:var(--red)}
+.filtros label{background:var(--red);border-radius:10px;padding:6px 10px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--on-red);display:grid;gap:4px}
+.filtros select,.filtros input{border:1.5px solid transparent;min-width:150px;color:var(--ink);font-weight:600;text-transform:none;letter-spacing:0}.filtros select:focus,.filtros input:focus{border-color:var(--on-red)}
 .pag{display:flex;gap:6px;align-items:center;justify-content:flex-end;flex-wrap:wrap;padding:10px 16px 14px}.pag button{min-height:34px;padding:4px 12px}.pag button[disabled]{opacity:.4;cursor:default}
 .cols{display:flex;flex-wrap:wrap;gap:16px}.cols>*{flex:1 1 380px}
 .gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
@@ -22,7 +22,7 @@ main{max-width:1280px;margin:0 auto;padding:24px max(4vw,16px) 48px;display:grid
 .gal img{width:100%;height:100%;object-fit:cover}
 .oc{border-bottom:1px solid var(--line);padding:8px 0;font-size:14px}
 </style>
-<script src="config.js?v=20261211a"></script>
+<script src="config.js?v=20261211b"></script>
 <script>
 // antes de desenhar: tema da última visita a este portal, ou o padrão SEA
 (() => {
@@ -37,7 +37,7 @@ main{max-width:1280px;margin:0 auto;padding:24px max(4vw,16px) 48px;display:grid
 <header><div style="display:flex;align-items:center;gap:14px"><span id="marca"></span><div><div class="logo" id="tit">SEA <b>CAMPO</b></div><div class="sub" id="cli">Portal do cliente</div></div></div><div class="sub" id="upd"></div></header>
 <main id="m"><p class="muted" style="display:flex;align-items:center;gap:10px"><span class="spin"></span>Carregando o painel…</p></main>
 <script>
-if (!window.__temaCache) document.getElementById("tit").innerHTML = '<img src="../assets/logo-sea.png?v=20261211a" alt="SEA" style="height:30px;display:block"><b style="font:800 11px Montserrat,sans-serif;letter-spacing:3px">CAMPO</b>';
+if (!window.__temaCache) document.getElementById("tit").innerHTML = '<img src="../assets/logo-sea.png?v=20261211b" alt="SEA" style="height:30px;display:block"><b style="font:800 11px Montserrat,sans-serif;letter-spacing:3px">CAMPO</b>';
 </script>
 <script>
 {
@@ -147,11 +147,15 @@ function renderVisitas() {
   // como no Painel Geral da planilha: totais do contrato só com pacotes contratados; os demais aparecem como "fora do contrato"
   const P = R.pacotes, PC = P.filter((p) => Number(p.contratado) > 0), PF = P.filter((p) => !(Number(p.contratado) > 0));
   const tot = { c: soma(PC, "contratado"), ag: soma(PC, "agendado"), re: soma(PC, "realizado"), s: soma(PC, "saldo"), fora: soma(PF, "agendado") };
+  tot.ut = tot.ag - soma(PC, "a_realizar"); // utilizadas = realizadas + cancelamentos que consomem diária (Painel Geral)
   const hoje = new Date().toLocaleDateString("sv-SE");
-  const prox = V.filter((v) => (v.status === "Agendada" || v.status === "Nova data") && v.data && v.data >= hoje).slice(0, 12);
+  const amanha = new Date(Date.now() + 864e5).toLocaleDateString("sv-SE");
+  const prox = V.filter((v) => (v.status === "Agendada" || v.status === "Nova data") && v.data && v.data >= amanha).sort((a, b) => a.data.localeCompare(b.data) || (a.horario || "").localeCompare(b.horario || ""));
+  const eqCargo = (v, lider) => (v.equipe || []).filter((p) => /l[ií]der/i.test(p.funcao || "") === lider).map((p) => esc(p.nome)).join("<br>") || "—";
   const grupo = (arr, k) => { const g = {}; arr.forEach((v) => { const x = v[k] || "—"; g[x] = (g[x] || 0) + 1; }); return Object.entries(g).sort((a, b) => b[1] - a[1]); };
   const porReg = grupo(real, "regional"), porTipo = grupo(real, "tipo");
   const meses = {}; real.forEach((v) => { if (!v.data) return; const m = v.data.slice(0, 7); meses[m] = (meses[m] || 0) + (v.diarias || 0); });
+  const MES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"], mesCurto = (mm) => `${MES[Number(mm.slice(5, 7)) - 1]}/${mm.slice(2, 4)}`;
   const ms = Object.entries(meses).sort(); const mxm = Math.max(1, ...ms.map(([, x]) => x));
   const regs = [...new Set(V.map((v) => v.regional).filter(Boolean))].sort(), tipos = [...new Set(V.map((v) => v.tipo).filter(Boolean))].sort();
   const emps = [...new Map(V.filter((v) => v.empresa_id).map((v) => [v.empresa_id, v.empresa])).entries()].sort((a, b) => (a[1] || "").localeCompare(b[1] || ""));
@@ -173,11 +177,10 @@ function renderVisitas() {
     </div></div>
   <section class="kpis">
     <div class="kpi"><span>Diárias contratadas</span><b>${n(tot.c)}</b><small>${n(tot.ag)} agendadas · saldo ${n(tot.s)}${tot.fora ? ` · ${n(tot.fora)} fora do contrato` : ""}</small></div>
-    <div class="kpi"><span>Diárias realizadas</span><b>${n(tot.re)}</b><small>${pct(tot.re, tot.c)}% do contrato</small></div>
-    <div class="kpi"><span>Visitas realizadas</span><b>${n(real.length)}</b><small>${n(ag.length)} agendadas · ${n(canc.length)} canceladas</small></div>
-    <div class="kpi"><span>Empresas atendidas</span><b>${n(new Set(real.map((v) => v.empresa_id)).size)}</b><small>${n(soma(real, "funcionarios"))} colaboradores nas empresas</small></div>
-    <div class="kpi"><span>Pessoas atendidas</span><b>${n(soma(real, "atendidos"))}</b><small>${n(soma(real, "cadastros"))} cadastros no app</small></div>
+    <div class="kpi"><span>Diárias utilizadas</span><b>${n(tot.ut)}</b><small>${n(tot.re)} realizadas + ${n(tot.ut - tot.re)} de cancelamentos<br>${pct(tot.ut, tot.c)}% do contrato</small></div>
     <div class="kpi"><span>Cancelamentos com custo</span><b>${n(cc.length)}</b><small>${n(soma(cc, "diarias"))} diárias cobradas · menos de 24h</small></div>
+    <div class="kpi"><span>Visitas realizadas</span><b>${n(real.length)}</b><small>${n(ag.length)} visita${ag.length === 1 ? "" : "s"} agendada${ag.length === 1 ? "" : "s"} (a realizar)<br>${n(canc.length)} cancelada${canc.length === 1 ? "" : "s"}</small></div>
+    <div class="kpi"><span>Empresas atendidas</span><b>${n(new Set(real.map((v) => v.empresa_id)).size)}</b><small>${n(soma(real, "funcionarios"))} colaboradores nas empresas</small></div>
   </section>
   <div class="card"><div class="hd"><h2>Diárias por pacote</h2><small>contrato inteiro, sem filtro</small></div><div class="scroll"><table><thead><tr><th>Pacote</th><th class="n">Contratado</th><th class="n">Agendado</th><th class="n">Realizado</th><th class="n">A realizar</th><th class="n">Canceladas</th><th class="n">Saldo</th><th style="width:30%">Uso do pacote</th></tr></thead><tbody>
     ${P.map((p) => `<tr><td><b>${esc(p.nome)}</b></td><td class="n">${n(p.contratado)}</td><td class="n">${n(p.agendado)}</td><td class="n">${n(p.realizado)}</td><td class="n">${n(p.a_realizar)}</td><td class="n">${n(p.cancelado)}</td>
@@ -202,11 +205,12 @@ function renderVisitas() {
       ${midia.videos.map((x) => `<video src="${esc(x.url)}" controls preload="metadata" style="max-width:360px;width:100%;border-radius:8px;margin-top:8px"></video>`).join("")}
       ${!midia.fotos.length && !midia.videos.length ? '<p class="muted">Sem fotos no sistema. Visitas importadas da planilha têm os links acima.</p>' : ""}`}</div>
   </div></div>` : ""}
+  <div class="card"><div class="hd"><h2>Próximas visitas e time de campo</h2><small>a partir de amanhã · ${n(prox.length)} visita(s)</small></div>
+    ${prox.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Data</th><th>Empresa</th><th>Regional</th><th>Tipo</th><th>Tema</th><th class="n">Diárias</th><th>Promotor(a) líder</th><th>Promotor(a)</th><th>Status</th></tr></thead><tbody>
+      ${prox.map((v) => `<tr><td>${C.data(v.data)}${v.horario ? `<br><span class="muted">${esc(v.horario)}</span>` : ""}</td><td><button class="btn min" style="padding:0;min-height:0;text-align:left" data-emp="${esc(v.empresa_id)}">${esc(v.empresa || "")}</button></td><td>${esc(v.regional || "")}</td><td>${esc(v.tipo || "")}</td><td class="muted">${esc(v.tema || "")}</td><td class="n">${n(v.diarias)}</td><td>${eqCargo(v, true)}</td><td>${eqCargo(v, false)}</td><td>${chipSt(v.status)}</td></tr>`).join("")}
+    </tbody></table></div>` : '<div class="bd"><p class="muted">Nenhuma visita agendada a partir de amanhã.</p></div>'}</div>
   <div class="cols">
-    <div class="card"><div class="hd"><h2>Próximas visitas</h2><small>${n(prox.length)} a seguir</small></div><div class="bd" style="display:grid;gap:6px">
-      ${prox.map((v) => `<div class="oc"><b>${C.data(v.data)}</b> · ${esc(v.horario || "")}<br><button class="btn min" style="padding:0;min-height:0;text-align:left" data-emp="${esc(v.empresa_id)}">${esc(v.empresa || "")}</button> <span class="muted">${esc(v.regional || "")} · ${esc(v.tipo || "")}</span></div>`).join("") || '<p class="muted">Nenhuma visita agendada daqui para frente.</p>'}
-    </div></div>
-    <div class="card"><div class="hd"><h2>Diárias realizadas por mês</h2></div><div class="bd">${ms.map(([mm, x]) => barra(mm.split("-").reverse().join("/"), x, mxm)).join("") || '<p class="muted">Sem visitas realizadas no filtro.</p>'}</div></div>
+    <div class="card"><div class="hd"><h2>Diárias realizadas por mês</h2></div><div class="bd">${ms.map(([mm, x]) => barra(mesCurto(mm), x, mxm)).join("") || '<p class="muted">Sem visitas realizadas no filtro.</p>'}</div></div>
   </div>
   <div class="cols">
     <div class="card"><div class="hd"><h2>Visitas realizadas por regional</h2></div><div class="bd">${porReg.map(([x, q]) => barra(x, q, porReg[0][1])).join("") || '<p class="muted">—</p>'}</div></div>
