@@ -934,6 +934,11 @@ async function painelVisitas() {
   const et = {}; (proc || []).forEach((x) => { et[x.etapa] = (et[x.etapa] || 0) + 1; });
   const portal = jt?.portal_token ? `${BASE}portal.html?p=${jt.portal_token}` : "";
   const porMes = {}; real.forEach((v) => { if (v.data) { const m = v.data.slice(0, 7); porMes[m] = (porMes[m] || 0) + (v.diarias || 0); } });
+  const mesesAbreviados = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"];
+  const mesAbreviado = (mes) => {
+    const [ano, numero] = mes.split("-");
+    return `${mesesAbreviados[Number(numero) - 1]}/${ano}`;
+  };
   const ms = Object.entries(porMes).sort().slice(-8), mxm = Math.max(1, ...ms.map(([, x]) => x));
   $("#main").innerHTML = `
     <div class="row" style="justify-content:space-between;align-items:flex-end"><div><div class="eyebrow">${esc(j.cliente)} · Visitas em empresas</div><h1>Painel do contrato</h1></div>${seletorJob()}</div>
@@ -962,7 +967,7 @@ async function painelVisitas() {
         ${["Em ação", "Aguardando solicitação de NF", "NF solicitada", "NF em conferência", "Concluído"].map((e) => `<button class="btn ${et[e] && e !== "Concluído" && e !== "Em ação" ? "red" : "sec"}" data-etp="${esc(e)}">${esc(e)}: ${et[e] || 0}</button>`).join("")}
         <span class="muted">Promotores cadastrados no sistema. A equipe importada da planilha aparece em Financeiro › Cachês.</span>
       </div></div>
-      <div class="card"><div class="hd"><h2>Diárias realizadas por mês</h2></div><div class="bd">${ms.map(([m, x]) => barra(m.split("-").reverse().join("/"), x, mxm)).join("") || '<p class="muted">Sem visitas realizadas.</p>'}</div></div>
+      <div class="card"><div class="hd"><h2>Diárias realizadas por mês</h2></div><div class="bd">${ms.map(([m, x]) => barra(mesAbreviado(m), x, mxm)).join("") || '<p class="muted">Sem visitas realizadas.</p>'}</div></div>
     </div>`;
   ligaJob(painel);
   if ($("#cport")) $("#cport").onclick = () => copiar(portal);
