@@ -86,6 +86,8 @@ Deno.serve(async (req) => {
     // identidade visual da marca (cores e logo); as demais premissas são internas
     const tema: any = { ...((job as any).premissas?.tema || {}) };
     if (tema.logo) { const { data: u } = await db.storage.from("campo").createSignedUrl(tema.logo, 6 * 3600); tema.logo_url = u?.signedUrl || null; delete tema.logo; }
+    // valor da diária para o cliente: custo dos cancelamentos com menos de 24h
+    (job as any).valor_diaria_cliente = Number((job as any).premissas?.valor_diaria_cliente) || null;
     delete (job as any).premissas; (job as any).tema = tema;
 
     if (job.modelo === "visitas") return await portalVisitas(db, job, b);

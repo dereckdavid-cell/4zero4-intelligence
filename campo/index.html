@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SEA Campo · Backoffice</title>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Montserrat:wght@800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="campo.css?v=20261210e">
+<link rel="stylesheet" href="campo.css?v=20261210f">
 <style>
 .wrap{display:flex;flex-wrap:wrap;min-height:100vh}
 aside{flex:1 1 220px;max-width:250px;background:var(--lat);color:var(--on-lat);border-right:1px solid var(--line);padding:22px 14px;display:flex;flex-direction:column;gap:6px}
@@ -20,7 +20,7 @@ main{flex:999 1 560px;padding:24px clamp(16px,3vw,32px);display:grid;gap:18px;al
 #login{max-width:400px;margin:12vh auto;padding:0 16px;display:grid;gap:12px}
 @media(max-width:700px){aside{max-width:none;flex-basis:100%;flex-direction:row;flex-wrap:wrap;padding:12px}aside .logo{flex-basis:100%;padding:0 4px 4px}aside .eu{display:none}}
 </style>
-<script src="config.js?v=20261210e"></script>
+<script src="config.js?v=20261210f"></script>
 <script>window.CAMPO.tema(window.CAMPO.TEMA_SEA);</script>
 </head>
 <body>
@@ -39,14 +39,14 @@ main{flex:999 1 560px;padding:24px clamp(16px,3vw,32px);display:grid;gap:18px;al
   </div>
 </div>
 <div class="wrap hidden" id="sis">
-  <aside><div class="logo" id="alogo"><img src="../assets/logo-sea.png?v=20261210e" alt="SEA"><span>CAMPO</span></div><nav id="menu" style="display:contents"></nav>
+  <aside><div class="logo" id="alogo"><img src="../assets/logo-sea.png?v=20261210f" alt="SEA"><span>CAMPO</span></div><nav id="menu" style="display:contents"></nav>
     <div class="eu" id="eu"></div><button id="sair" style="font-size:13px">Sair</button></aside>
   <main id="main"></main>
 </div>
 <div id="dlg" class="dlg hidden"><div id="dlgc"></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="planilha.js?v=20261210e"></script>
+<script src="planilha.js?v=20261210f"></script>
 <script>
 {
 const C = window.CAMPO, esc = C.esc, n = C.n, $ = (s) => document.querySelector(s);
@@ -98,7 +98,7 @@ $("#bns").onclick = async () => {
 
 /* ---------- navegação ---------- */
 const ABAS_PDV = [["painel", "Painel"], ["diarias", "Diárias"], ["promotores", "Promotores"], ["acompanhamento", "Acompanhamento"], ["financeiro", "Financeiro"], ["jobs", "Configurar ação"]];
-const ABAS_VISITAS = [["painel", "Painel"], ["visitas", "Visitas"], ["promotores", "Promotores"], ["acompanhamento", "Acompanhamento"], ["financeiro", "Financeiro"], ["materiais", "Brindes e materiais"], ["custos", "Logística e orçamentos"], ["jobs", "Configurar ação"]];
+const ABAS_VISITAS = [["painel", "Painel"], ["visitas", "Visitas"], ["promotores", "Promotores"], ["acompanhamento", "Acompanhamento"], ["financeiro", "Financeiro"], ["custos", "Logística e orçamentos"], ["jobs", "Configurar ação"]];
 const MODELOS = { vendas_pdv: "Vendas em bar / PDV", visitas: "Visitas em empresas" };
 const ABAS_ = () => (jobAtual().modelo === "visitas" ? ABAS_VISITAS : ABAS_PDV);
 const temaDe = (j) => { const t = j && j.premissas && j.premissas.tema; return t && t.primaria ? t : (C.temaAuto?.(j) ? { ...C.temaAuto(j), ...(t || {}) } : t || null); };
@@ -680,6 +680,7 @@ async function editarJob(j) {
         <label class="f">Ações (separadas por vírgula)<input id="jac" value="${esc((pm.acoes || ["Plantão de dúvidas", "Eventos"]).join(", "))}"></label>
         <label class="f">Funções na equipe<input id="jfn" value="${esc((pm.funcoes || ["Líder", "Promotor", "Apresentador"]).join(", "))}"></label>
         <label class="f">Início<input id="ji2" type="date" value="${esc(x.inicio || "")}"></label>
+        <label class="f">Valor da diária para o cliente (R$)<input id="jvd" inputmode="decimal" placeholder="Ex.: 950,00" value="${pm.valor_diaria_cliente != null ? String(pm.valor_diaria_cliente).replace(".", ",") : ""}"><small class="muted">Usado no custo dos cancelamentos com menos de 24h, mostrado no portal.</small></label>
         <label class="f">Taxa sobre logística (%)<input id="jpl" inputmode="decimal" value="${pm.pct_logistica != null ? String(pm.pct_logistica * 100).replace(".", ",") : "40"}"></label>
         <label class="f">Taxa sobre km (%)<input id="jpk" inputmode="decimal" value="${pm.pct_km != null ? String(pm.pct_km * 100).replace(".", ",") : "20"}"></label>
         <label class="f">Fim<input id="jf2" type="date" value="${esc(x.fim || "")}"></label>
@@ -737,7 +738,7 @@ async function editarJob(j) {
     const row = vis
       ? { codigo: $("#jc").value.trim().toUpperCase(), status: $("#js").value, cliente: $("#jcl").value.trim(), marca: $("#jm").value.trim(), nome: $("#jn").value.trim(), mecanica: $("#jme").value,
           modelo: "visitas", inicio: $("#ji2").value || null, fim: $("#jf2").value || null, valor_diaria: dec($("#jvd2").value), canal: null, regra_qtd: 1,
-          premissas: { ...pm, tema: temaNovo(), tipos: lista("#jtp"), acoes: lista("#jac"), funcoes: lista("#jfn"), pct_logistica: (dec($("#jpl").value) ?? 0) / 100, pct_km: (dec($("#jpk").value) ?? 0) / 100 } }
+          premissas: { ...pm, tema: temaNovo(), tipos: lista("#jtp"), acoes: lista("#jac"), funcoes: lista("#jfn"), pct_logistica: (dec($("#jpl").value) ?? 0) / 100, pct_km: (dec($("#jpk").value) ?? 0) / 100, valor_diaria_cliente: dec($("#jvd").value) ?? null } }
       : { codigo: $("#jc").value.trim().toUpperCase(), status: $("#js").value, cliente: $("#jcl").value.trim(), marca: $("#jm").value.trim(), nome: $("#jn").value.trim(), mecanica: $("#jme").value, modelo: "vendas_pdv",
           regra_qtd: Number($("#jr").value) || 1, brinde: $("#jb").value, inicio: $("#ji").value || null, fim: $("#jf").value || null, meta_brindes: Number($("#jmt").value) || null, canal: $("#jca").value, valor_diaria: dec($("#jvd").value), premissas: { ...pm, tema: temaNovo() } };
     if (!row.codigo || !row.cliente || !row.nome) return toast("Preencha código, cliente e nome.", true);
