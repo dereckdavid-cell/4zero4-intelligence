@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SEA Campo · Backoffice</title>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Montserrat:wght@800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="campo.css?v=20261210f">
+<link rel="stylesheet" href="campo.css?v=20261211a">
 <style>
 .wrap{display:flex;flex-wrap:wrap;min-height:100vh}
 aside{flex:1 1 220px;max-width:250px;background:var(--lat);color:var(--on-lat);border-right:1px solid var(--line);padding:22px 14px;display:flex;flex-direction:column;gap:6px}
@@ -20,7 +20,7 @@ main{flex:999 1 560px;padding:24px clamp(16px,3vw,32px);display:grid;gap:18px;al
 #login{max-width:400px;margin:12vh auto;padding:0 16px;display:grid;gap:12px}
 @media(max-width:700px){aside{max-width:none;flex-basis:100%;flex-direction:row;flex-wrap:wrap;padding:12px}aside .logo{flex-basis:100%;padding:0 4px 4px}aside .eu{display:none}}
 </style>
-<script src="config.js?v=20261210f"></script>
+<script src="config.js?v=20261211a"></script>
 <script>window.CAMPO.tema(window.CAMPO.TEMA_SEA);</script>
 </head>
 <body>
@@ -39,14 +39,14 @@ main{flex:999 1 560px;padding:24px clamp(16px,3vw,32px);display:grid;gap:18px;al
   </div>
 </div>
 <div class="wrap hidden" id="sis">
-  <aside><div class="logo" id="alogo"><img src="../assets/logo-sea.png?v=20261210f" alt="SEA"><span>CAMPO</span></div><nav id="menu" style="display:contents"></nav>
+  <aside><div class="logo" id="alogo"><img src="../assets/logo-sea.png?v=20261211a" alt="SEA"><span>CAMPO</span></div><nav id="menu" style="display:contents"></nav>
     <div class="eu" id="eu"></div><button id="sair" style="font-size:13px">Sair</button></aside>
   <main id="main"></main>
 </div>
 <div id="dlg" class="dlg hidden"><div id="dlgc"></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="planilha.js?v=20261210f"></script>
+<script src="planilha.js?v=20261211a"></script>
 <script>
 {
 const C = window.CAMPO, esc = C.esc, n = C.n, $ = (s) => document.querySelector(s);
@@ -406,8 +406,10 @@ async function promotores() {
       ${(cv || []).filter((c) => c.status !== "Cancelado").map((c) => `<tr><td><b>${esc(c.nome)}</b><br><span class="muted">${esc(c.whatsapp || "")}</span></td><td>${esc(c.campo_pracas?.nome || "")}</td><td>${chip(c.status)}</td><td>${new Date(c.expira_em).toLocaleDateString("pt-BR")}</td>
         <td class="row"><a class="btn" target="_blank" rel="noopener" href="${zap(c.whatsapp, `Olá, ${c.nome.split(" ")[0]}! Aqui é a equipe SEA. Você foi convidado para uma ação de campo. Faça seu cadastro por este link: ${BASE}promotor.html?c=${c.token}`)}">WhatsApp</a>
         <button class="btn sec" data-cl="${c.token}">Copiar link</button>${ed ? `<button class="btn min" data-cc="${c.id}">Cancelar</button>` : ""}</td></tr>`).join("") || '<tr><td class="muted" colspan="5">Nenhum convite em aberto.</td></tr>'}
-      </tbody></table></div></div>`;
+      </tbody></table></div></div>
+    ${jobAtual()?.modelo === "visitas" ? '<div id="formsEq"></div>' : ""}`;
   ligaJob(promotores);
+  if ($("#formsEq")) formsEquipe();
   if ($("#conv")) $("#conv").onclick = () => $("#fconv").classList.toggle("hidden");
   if ($("#csave")) $("#csave").onclick = async () => {
     const nome = $("#cn").value.trim(); if (!nome) return toast("Informe o nome.", true);
@@ -416,6 +418,93 @@ async function promotores() {
   $("#main").querySelectorAll("[data-cl]").forEach((b) => b.onclick = () => copiar(`${BASE}promotor.html?c=${b.dataset.cl}`));
   $("#main").querySelectorAll("[data-cc]").forEach((b) => b.onclick = async () => { if (ok(await sb.from("campo_convites").update({ status: "Cancelado" }).eq("id", b.dataset.cc), "Convite cancelado")) promotores(); });
   $("#main").querySelectorAll("[data-p]").forEach((b) => b.onclick = () => abrirPromotor((ps || []).find((p) => p.id === b.dataset.p)));
+}
+
+/* ---------- Forms da equipe: respostas importadas × pessoas escaladas no cronograma ---------- */
+const nomeChave = (t) => String(t || "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z ]/g, " ")
+  .split(/\s+/).filter((w) => w && !["de", "da", "do", "dos", "das", "e"].includes(w)).join(" ");
+const parecido = (a, b) => { // tolera erro de digitação (Fellipi/Filipe, Dias/Diaz)
+  if (a === b) return true; if (a.length < 4 || b.length < 4) return false;
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return 1 - d[a.length][b.length] / Math.max(a.length, b.length) >= 0.75;
+};
+const mesmaPessoa = (a, b) => { // mesmo primeiro nome e todas as palavras do nome mais curto no outro
+  const A = a.split(" "), B = b.split(" "); if (!A[0] || !B[0] || !parecido(A[0], B[0])) return false;
+  const [c, l] = A.length <= B.length ? [A, B] : [B, A];
+  return c.length >= 2 && c.every((t) => l.some((u) => parecido(t, u)));
+};
+const FORMS_COLS = { ID: "resposta_id", HORADECONCLUSAO: "enviado_em", NOMECOMPLETO: "nome", PRACAATENDIDA: "praca", CIDADEATENDIDA: "cidade",
+  VOCEPOSSUIUNIFORME: "uniforme", CAMISETAMANGALONGA: "camiseta_manga_longa", CAMISETAMANGACURTA: "camiseta_manga_curta",
+  ATUALMENTEESTACOMMOCHILAPIRULITO: "mochila_pirulito", ATUALMENTEESTACOMBANNER: "banner", ATUALMENTEESTACOMTOALHADEMESA: "toalha_mesa",
+  RECEBEUTREINAMENTO: "treinamento", ESTACOMALGUMDOASGAMESABAIXO: "games", ESTACOMALGUMDOSGAMESABAIXO: "games" };
+async function formsEquipe() {
+  const box = $("#formsEq"); if (!box) return;
+  const ed = pode("gestor", "operador");
+  const [{ data: fr, error: fe }, eq] = await Promise.all([
+    sb.from("campo_forms_equipe").select("*").eq("job_id", S.job).order("enviado_em"),
+    (async () => { const out = []; for (let de = 0; de < 20000; de += 1000) {
+      const { data } = await sb.from("campo_diarias").select("equipe_nome,funcao,status,data,campo_promotores(nome)").eq("job_id", S.job).not("visita_id", "is", null).range(de, de + 999);
+      out.push(...(data || [])); if (!data || data.length < 1000) break; } return out; })(),
+  ]);
+  if (fe) { box.innerHTML = `<div class="card"><div class="bd muted">Forms da equipe indisponível: a tabela ainda não foi criada no banco (migração 015).</div></div>`; return; }
+  // pessoas escaladas, juntando grafias diferentes do mesmo nome
+  const pes = [];
+  eq.forEach((d) => {
+    const nome = (d.campo_promotores?.nome || d.equipe_nome || "").replace(/\s+/g, " ").trim(); if (!nome) return;
+    const k = nomeChave(nome); let p = pes.find((x) => x.k === k || mesmaPessoa(x.k, k));
+    if (!p) pes.push((p = { k, nome, funcoes: new Set(), real: 0, ultima: null }));
+    if (k.split(" ").length > p.k.split(" ").length) { p.k = k; p.nome = nome; }
+    if (d.funcao) p.funcoes.add(d.funcao);
+    if (d.status === "Realizada") { p.real++; if (d.data && (!p.ultima || d.data > p.ultima)) p.ultima = d.data; }
+  });
+  const R = fr || [], porPessoa = {};
+  R.forEach((r) => { const k = nomeChave(r.nome); (porPessoa[k] ||= []).push(r); });
+  const ks = Object.keys(porPessoa);
+  pes.forEach((p) => { p.forms = ks.find((k) => k === p.k || mesmaPessoa(k, p.k)) || null; });
+  const usados = new Set(pes.map((p) => p.forms).filter(Boolean));
+  const semCrono = ks.filter((k) => !usados.has(k) && ![...usados].some((u) => mesmaPessoa(u, k))).map((k) => porPessoa[k].at(-1));
+  const ano = String(new Date().getFullYear());
+  const falta = pes.filter((p) => !p.forms).sort((a, b) => ((b.ultima || "") >= ano) - ((a.ultima || "") >= ano) || b.real - a.real);
+  const resp = pes.filter((p) => p.forms).sort((a, b) => b.real - a.real);
+  const ult = (k) => porPessoa[k].at(-1);
+  box.innerHTML = `<div class="card"><div class="hd"><h2>Forms da equipe</h2><small>respostas do Forms × pessoas escaladas no cronograma desta ação</small></div><div class="bd" style="display:grid;gap:14px">
+    <div class="row" style="justify-content:space-between">
+      <span class="muted">${R.length ? `${n(R.length)} respostas importadas · última em ${C.data((R.at(-1).enviado_em || "").slice(0, 10))}` : "Nenhuma resposta importada ainda."} Não guarda CPF, RG, endereço, nascimento nem telefone.</span>
+      ${ed ? `<label class="btn red" style="cursor:pointer">Importar respostas do Forms (.xlsx)<input type="file" id="fxls" accept=".xlsx" style="display:none"></label>` : ""}</div>
+    <section class="kpis">
+      <div class="kpi"><span>Escalados no cronograma</span><b>${n(pes.length)}</b></div>
+      <div class="kpi"><span>Responderam</span><b>${n(resp.length)}</b><small>${n(ks.length)} pessoas no Forms</small></div>
+      <div class="kpi"><span>Faltam responder</span><b style="color:var(--red-txt)">${n(falta.length)}</b><small>${n(falta.filter((p) => (p.ultima || "") >= ano).length)} trabalharam em ${ano}</small></div>
+      <div class="kpi"><span>No Forms, fora do cronograma</span><b>${n(semCrono.length)}</b></div>
+    </section>
+    <div class="row"><input id="fqb" placeholder="Buscar nome" style="max-width:280px"><select id="fver" style="max-width:240px"><option value="falta">Faltam responder</option><option value="resp">Responderam</option><option value="fora">No Forms, fora do cronograma</option></select></div>
+    <div class="scroll" id="ftab"></div></div></div>`;
+  const tabela = () => {
+    const q = nomeChave($("#fqb").value), v = $("#fver").value, f = (nm) => !q || nomeChave(nm).includes(q);
+    $("#ftab").innerHTML = v === "falta"
+      ? `<table class="stack"><thead><tr><th>Nome</th><th>Função</th><th class="n">Diárias realizadas</th><th>Última realizada</th></tr></thead><tbody>${falta.filter((p) => f(p.nome)).map((p) => `<tr><td><b>${esc(p.nome)}</b></td><td>${esc([...p.funcoes].join(" / "))}</td><td class="n">${n(p.real)}</td><td>${p.ultima ? C.data(p.ultima) : "—"}</td></tr>`).join("") || '<tr><td colspan="4" class="muted">Ninguém.</td></tr>'}</tbody></table>`
+      : v === "resp"
+      ? `<table class="stack"><thead><tr><th>Nome</th><th>Praça</th><th>Uniforme</th><th>Mochila</th><th>Banner</th><th>Toalha</th><th>Treinamento</th><th>Games</th><th>Respondeu em</th></tr></thead><tbody>${resp.filter((p) => f(p.nome)).map((p) => { const r = ult(p.forms); return `<tr><td><b>${esc(p.nome)}</b>${porPessoa[p.forms].length > 1 ? ` <span class="chip">${porPessoa[p.forms].length} respostas</span>` : ""}</td><td>${esc(r.praca || "")}</td><td>${esc(r.uniforme || "—")}</td><td>${esc(r.mochila_pirulito || "—")}</td><td>${esc(r.banner || "—")}</td><td>${esc(r.toalha_mesa || "—")}</td><td>${esc(r.treinamento || "—")}</td><td>${esc(r.games || "—")}</td><td>${C.data((r.enviado_em || "").slice(0, 10))}</td></tr>`; }).join("") || '<tr><td colspan="9" class="muted">Ninguém.</td></tr>'}</tbody></table>`
+      : `<table class="stack"><thead><tr><th>Nome no Forms</th><th>Praça</th><th>Cidade</th><th>Respondeu em</th></tr></thead><tbody>${semCrono.filter((r) => f(r.nome)).map((r) => `<tr><td><b>${esc(r.nome)}</b></td><td>${esc(r.praca || "")}</td><td>${esc(r.cidade || "")}</td><td>${C.data((r.enviado_em || "").slice(0, 10))}</td></tr>`).join("") || '<tr><td colspan="4" class="muted">Ninguém.</td></tr>'}</tbody></table>`;
+  };
+  $("#fqb").oninput = tabela; $("#fver").onchange = tabela; tabela();
+  if ($("#fxls")) $("#fxls").onchange = async (e) => {
+    const arq = e.target.files[0]; if (!arq) return;
+    try {
+      const abas = await Planilha.ler(arq), linhas = Object.values(abas)[0] || [];
+      const ch = (t) => String(t ?? "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+      const hi = linhas.findIndex((l) => l.some((c) => ch(c) === "NOMECOMPLETO")); if (hi < 0) throw new Error('Não achei a coluna "NOME COMPLETO" no Forms.');
+      const mapa = {}; linhas[hi].forEach((c, i) => { const k = FORMS_COLS[ch(c)]; if (k && !(k in mapa)) mapa[k] = i; });
+      const txt = (v) => (v == null ? null : String(v).replace(/\s+/g, " ").trim() || null);
+      const regs = linhas.slice(hi + 1).filter((l) => txt(l[mapa.nome]) && Number(l[mapa.resposta_id])).map((l) => {
+        const o = { job_id: S.job };
+        Object.entries(mapa).forEach(([k, i]) => { const v = l[i]; o[k] = k === "resposta_id" ? Number(v) : k === "enviado_em" ? (v instanceof Date ? v.toISOString() : null) : txt(v); });
+        return o; });
+      if (!regs.length) throw new Error("Nenhuma resposta encontrada no arquivo.");
+      if (ok(await sb.from("campo_forms_equipe").upsert(regs, { onConflict: "job_id,resposta_id" }), `${regs.length} respostas importadas`)) formsEquipe();
+    } catch (err) { toast(err.message || "Não foi possível ler o arquivo.", true); }
+  };
 }
 
 async function abrirPromotor(p) {
@@ -680,7 +769,6 @@ async function editarJob(j) {
         <label class="f">Ações (separadas por vírgula)<input id="jac" value="${esc((pm.acoes || ["Plantão de dúvidas", "Eventos"]).join(", "))}"></label>
         <label class="f">Funções na equipe<input id="jfn" value="${esc((pm.funcoes || ["Líder", "Promotor", "Apresentador"]).join(", "))}"></label>
         <label class="f">Início<input id="ji2" type="date" value="${esc(x.inicio || "")}"></label>
-        <label class="f">Valor da diária para o cliente (R$)<input id="jvd" inputmode="decimal" placeholder="Ex.: 950,00" value="${pm.valor_diaria_cliente != null ? String(pm.valor_diaria_cliente).replace(".", ",") : ""}"><small class="muted">Usado no custo dos cancelamentos com menos de 24h, mostrado no portal.</small></label>
         <label class="f">Taxa sobre logística (%)<input id="jpl" inputmode="decimal" value="${pm.pct_logistica != null ? String(pm.pct_logistica * 100).replace(".", ",") : "40"}"></label>
         <label class="f">Taxa sobre km (%)<input id="jpk" inputmode="decimal" value="${pm.pct_km != null ? String(pm.pct_km * 100).replace(".", ",") : "20"}"></label>
         <label class="f">Fim<input id="jf2" type="date" value="${esc(x.fim || "")}"></label>
@@ -738,7 +826,7 @@ async function editarJob(j) {
     const row = vis
       ? { codigo: $("#jc").value.trim().toUpperCase(), status: $("#js").value, cliente: $("#jcl").value.trim(), marca: $("#jm").value.trim(), nome: $("#jn").value.trim(), mecanica: $("#jme").value,
           modelo: "visitas", inicio: $("#ji2").value || null, fim: $("#jf2").value || null, valor_diaria: dec($("#jvd2").value), canal: null, regra_qtd: 1,
-          premissas: { ...pm, tema: temaNovo(), tipos: lista("#jtp"), acoes: lista("#jac"), funcoes: lista("#jfn"), pct_logistica: (dec($("#jpl").value) ?? 0) / 100, pct_km: (dec($("#jpk").value) ?? 0) / 100, valor_diaria_cliente: dec($("#jvd").value) ?? null } }
+          premissas: { ...pm, tema: temaNovo(), tipos: lista("#jtp"), acoes: lista("#jac"), funcoes: lista("#jfn"), pct_logistica: (dec($("#jpl").value) ?? 0) / 100, pct_km: (dec($("#jpk").value) ?? 0) / 100 } }
       : { codigo: $("#jc").value.trim().toUpperCase(), status: $("#js").value, cliente: $("#jcl").value.trim(), marca: $("#jm").value.trim(), nome: $("#jn").value.trim(), mecanica: $("#jme").value, modelo: "vendas_pdv",
           regra_qtd: Number($("#jr").value) || 1, brinde: $("#jb").value, inicio: $("#ji").value || null, fim: $("#jf").value || null, meta_brindes: Number($("#jmt").value) || null, canal: $("#jca").value, valor_diaria: dec($("#jvd").value), premissas: { ...pm, tema: temaNovo() } };
     if (!row.codigo || !row.cliente || !row.nome) return toast("Preencha código, cliente e nome.", true);
