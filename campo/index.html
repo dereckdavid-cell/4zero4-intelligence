@@ -657,7 +657,7 @@ async function financeiro() {
   const soma = (f) => L.filter(f).reduce((a, n) => a + Number(n.valor || 0), 0);
   const [de, ate] = janelaPadrao();
   const pendProm = new Set((pend || []).map((d) => d.promotor_id)).size;
-  const msg = (n) => `Olá, ${n.promotor.split(" ")[0]}! Aqui é o financeiro da SEA. Referente à ação ${n.job_nome}: ${n.diarias} diária(s), valor ${brl(n.valor)}. Emita a nota fiscal entre ${C.data(n.emitir_de)} e ${C.data(n.emitir_ate)}${t.razao_social ? ` para ${t.razao_social}${t.cnpj ? " (CNPJ " + t.cnpj + ")" : ""}` : ""} e envie o PDF por este link: ${BASE}promotor.html?t=${n.acesso_token}`;
+  const msg = (n) => `Olá, ${n.promotor.split(" ")[0]}! Aqui é o financeiro da SEA. Referente à ação ${n.job_nome}: ${n.diarias} diária(s), valor ${brl(n.valor)}. Emita a nota fiscal entre ${C.data(n.emitir_de)} e ${C.data(n.emitir_ate)}${t.razao_social ? ` para ${t.razao_social}${t.cnpj ? " (CNPJ " + t.cnpj + ")" : ""}` : ""}${t.endereco ? `, endereço: ${t.endereco}` : ""} e envie o PDF por este link: ${BASE}promotor.html?t=${n.acesso_token}`;
   $("#main").innerHTML = `
     <div class="row" style="justify-content:space-between;align-items:flex-end"><div><div class="eyebrow">Financeiro</div><h1>Notas fiscais dos promotores</h1></div>${seletorJob()}</div>
     <section class="kpis">
@@ -679,13 +679,13 @@ async function financeiro() {
         <td>${n.nf_numero ? `nº ${esc(n.nf_numero)} · ${C.data(n.nf_emissao)}<br>${brl(n.nf_valor)} <button class="btn min" data-ver="${n.id}">ver ↗</button>` : '<span class="muted">—</span>'}</td>
         <td>${n.pago_em ? "Pago " + C.data(n.pago_em) : n.previsao_pagamento ? "Previsto " + C.data(n.previsao_pagamento) : '<span class="muted">—</span>'}</td>
         <td><div class="row" style="gap:4px">
-          ${["Solicitada", "Recusada"].includes(n.status) ? `<a class="btn" style="min-height:36px" target="_blank" rel="noopener" href="${esc(zap(n.whatsapp, msg(n)))}">WhatsApp</a>${n.email ? `<a class="btn sec" style="min-height:36px" href="mailto:${esc(n.email)}?subject=${encodeURIComponent("Nota fiscal · " + n.job_nome)}&body=${encodeURIComponent(msg(n))}">E-mail</a>` : ""}` : ""}
+          ${ed && ["Solicitada", "Recusada"].includes(n.status) ? `<div data-contato-nf="${n.id}" class="grid2"><label class="f">WhatsApp do promotor<input type="tel" data-tel value="${esc(n.whatsapp || "")}"></label><label class="f">E-mail do promotor<input type="email" data-mail value="${esc(n.email || "")}"></label><a class="btn" target="_blank" rel="noopener noreferrer" data-zap>WhatsApp</a><a class="btn sec" data-email>E-mail</a></div>` : ""}
           ${ed && n.status === "NF enviada" ? `<button class="btn red" style="min-height:36px" data-ap="${n.id}">Aprovar</button><button class="btn sec" style="min-height:36px" data-rc="${n.id}">Recusar</button>` : ""}
           ${ed && n.status === "Aprovada" ? `<button class="btn gold" style="min-height:36px" data-pg="${n.id}">Marcar paga</button>` : ""}
           ${ed && ["Solicitada", "Recusada"].includes(n.status) ? `<button class="btn min" data-cn="${n.id}">Cancelar</button>` : ""}
         </div></td></tr>`).join("") || '<tr><td colspan="8" class="muted">Nenhuma solicitação nesta ação.</td></tr>'}
       </tbody></table></div></div>
-    <div class="card"><div class="hd"><h2>Dados da SEA para emissão das notas</h2><small>aparecem para o promotor no app</small></div><div class="bd grid2">
+    <div class="card"><div class="hd"><h2>Dados do tomador para emissão das notas</h2><small>aparecem para o promotor no app</small></div><div class="bd grid2">
       <label class="f">Razão social<input id="tr" value="${esc(t.razao_social || "")}" ${ed ? "" : "disabled"}></label>
       <label class="f">CNPJ<input id="tc" value="${esc(t.cnpj || "")}" ${ed ? "" : "disabled"}></label>
       <label class="f">Endereço<input id="te" value="${esc(t.endereco || "")}" ${ed ? "" : "disabled"}></label>
@@ -694,6 +694,21 @@ async function financeiro() {
       <label class="f">Instruções ao promotor<input id="ti" value="${esc(t.instrucoes || "")}" ${ed ? "" : "disabled"}></label>
       ${ed ? '<button class="btn" id="tsave">Salvar dados</button>' : ""}</div></div>`;
   ligaJob(financeiro);
+  $("#main").querySelectorAll("[data-contato-nf]").forEach((bloco) => {
+    const nota = L.find((n) => n.id === bloco.dataset.contatoNf);
+    const tel = bloco.querySelector("[data-tel]"), mail = bloco.querySelector("[data-mail]");
+    const linkZap = bloco.querySelector("[data-zap]"), linkEmail = bloco.querySelector("[data-email]");
+    const atualizar = () => {
+      const numero = tel.value.replace(/\D/g, "");
+      const email = mail.value.trim();
+      linkZap.hidden = ![10, 11, 12, 13].includes(numero.length);
+      linkEmail.hidden = !email || !mail.validity.valid || /[?#,;]/.test(email);
+      if (!linkZap.hidden) linkZap.href = zap(numero, msg(nota)); else linkZap.removeAttribute("href");
+      if (!linkEmail.hidden) linkEmail.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent("Nota fiscal · " + nota.job_nome)}&body=${encodeURIComponent(msg(nota))}`; else linkEmail.removeAttribute("href");
+    };
+    bloco.addEventListener("input", atualizar);
+    atualizar();
+  });
   if (jobAtual().modelo === "visitas") cachesEquipe();
   if ($("#gerar")) $("#gerar").onclick = async () => {
     const { data, error } = await sb.rpc("campo_gerar_nf", { p_job: S.job, p_de: $("#gde").value, p_ate: $("#gate").value });
@@ -1244,15 +1259,18 @@ async function cachesEquipe() {
   }
   const hoje = hojeISO(), pes = {};
   out.filter((d) => d.status === "Realizada").forEach((d) => {
-    const k = d.promotor || d.equipe_nome || "—"; const p = (pes[k] ||= { nome: k, cad: !!d.promotor, dias: 0, total: 0, pago: 0, aPagar: 0, prox: null });
-    p.dias++; p.total += Number(d.valor || 0);
-    if (d.pago_em && d.pago_em <= hoje) p.pago += Number(d.valor || 0); else { p.aPagar += Number(d.valor || 0); if (d.pago_em && (!p.prox || d.pago_em < p.prox)) p.prox = d.pago_em; }
+    const k = d.promotor || d.equipe_nome || "—"; const p = (pes[k] ||= { nome: k, cad: !!d.promotor, dias: 0, diasAPagar: 0, aPagar: 0, prox: null });
+    p.dias++;
+    if (!d.pago_em || d.pago_em > hoje) {
+      p.diasAPagar++;
+      p.aPagar += Number(d.valor || 0);
+      if (d.pago_em && (!p.prox || d.pago_em < p.prox)) p.prox = d.pago_em;
+    }
   });
-  const ls = Object.values(pes).sort((a, b) => b.total - a.total);
-  const tot = ls.reduce((a, p) => ({ t: a.t + p.total, p: a.p + p.pago, a: a.a + p.aPagar }), { t: 0, p: 0, a: 0 });
-  $("#main").insertAdjacentHTML("beforeend", `<div class="card"><div class="hd"><h2>Cachês da equipe nas visitas</h2><small>diárias realizadas · ${brl(tot.t)} no total · ${brl(tot.p)} pagos · ${brl(tot.a)} a pagar</small></div><div class="scroll">
-    <table class="stack"><thead><tr><th>Pessoa</th><th class="n">Diárias</th><th class="n">Total</th><th class="n">Pago</th><th class="n">A pagar</th><th>Próximo pagamento</th></tr></thead><tbody>
-    ${ls.map((p) => `<tr><td><b>${esc(p.nome)}</b>${p.cad ? "" : ' <span class="muted">(sem cadastro)</span>'}</td><td class="n">${p.dias}</td><td class="n">${brl(p.total)}</td><td class="n">${brl(p.pago)}</td><td class="n">${p.aPagar ? brl(p.aPagar) : ""}</td><td>${p.prox ? C.data(p.prox) : ""}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">Sem diárias realizadas.</td></tr>'}
+  const ls = Object.values(pes).sort((a, b) => b.aPagar - a.aPagar || a.nome.localeCompare(b.nome, "pt-BR"));
+  $("#main").insertAdjacentHTML("beforeend", `<div class="card"><div class="hd"><h2>Cachês da equipe nas visitas</h2></div><div class="scroll">
+    <table class="stack"><thead><tr><th>Pessoa</th><th class="n">Diárias trabalhadas</th><th class="n">Diárias a pagar</th><th class="n">Valor a pagar</th><th>Próximo pagamento</th></tr></thead><tbody>
+    ${ls.map((p) => `<tr><td><b>${esc(p.nome)}</b>${p.cad ? "" : ' <span class="muted">(sem cadastro)</span>'}</td><td class="n">${p.dias}</td><td class="n">${p.diasAPagar}</td><td class="n">${brl(p.aPagar)}</td><td>${p.prox ? C.data(p.prox) : "—"}</td></tr>`).join("") || '<tr><td colspan="5" class="muted">Sem diárias realizadas.</td></tr>'}
     </tbody></table></div><div class="bd muted">Quem tem cadastro no sistema também entra no fluxo de nota fiscal acima. Quem veio só da planilha aparece aqui com o cachê e a data de pagamento da planilha.</div></div>`);
 }
 
