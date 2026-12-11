@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Portal do cliente · SEA</title>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Montserrat:wght@800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="campo.css?v=20261210e">
+<link rel="stylesheet" href="campo.css?v=20261211a">
 <style>
 header{background:var(--lat);color:var(--on-lat);padding:16px max(4vw,16px);border-bottom:4px solid var(--gold);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
 header .logo{font:900 20px Montserrat,sans-serif}header .logo b{color:var(--on-lat-mut)}
@@ -13,15 +13,16 @@ header .sub{font-size:13px;color:var(--on-lat-mut)}
 main{max-width:1280px;margin:0 auto;padding:24px max(4vw,16px) 48px;display:grid;gap:18px}
 .eyebrow{color:var(--red-txt);font-weight:700;font-size:13px;text-transform:uppercase}
 .filtros{display:flex;gap:8px;flex-wrap:wrap}
-.filtros label{background:var(--gold2);border-radius:10px;padding:6px 10px;font-size:12px;font-weight:700;text-transform:uppercase;display:grid;gap:4px}
-.filtros select{border:1.5px solid var(--red);min-width:150px}
+.filtros label{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);display:grid;gap:4px}
+.filtros select,.filtros input{border:1.5px solid var(--line);min-width:150px;color:var(--ink);font-weight:600;text-transform:none;letter-spacing:0}.filtros select:focus,.filtros input:focus{border-color:var(--red)}
+.pag{display:flex;gap:6px;align-items:center;justify-content:flex-end;flex-wrap:wrap;padding:10px 16px 14px}.pag button{min-height:34px;padding:4px 12px}.pag button[disabled]{opacity:.4;cursor:default}
 .cols{display:flex;flex-wrap:wrap;gap:16px}.cols>*{flex:1 1 380px}
 .gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
 .gal a{display:block;aspect-ratio:1;border-radius:8px;overflow:hidden;background:var(--line)}
 .gal img{width:100%;height:100%;object-fit:cover}
 .oc{border-bottom:1px solid var(--line);padding:8px 0;font-size:14px}
 </style>
-<script src="config.js?v=20261210e"></script>
+<script src="config.js?v=20261211a"></script>
 <script>
 // antes de desenhar: tema da última visita a este portal, ou o padrão SEA
 (() => {
@@ -36,7 +37,7 @@ main{max-width:1280px;margin:0 auto;padding:24px max(4vw,16px) 48px;display:grid
 <header><div style="display:flex;align-items:center;gap:14px"><span id="marca"></span><div><div class="logo" id="tit">SEA <b>CAMPO</b></div><div class="sub" id="cli">Portal do cliente</div></div></div><div class="sub" id="upd"></div></header>
 <main id="m"><p class="muted" style="display:flex;align-items:center;gap:10px"><span class="spin"></span>Carregando o painel…</p></main>
 <script>
-if (!window.__temaCache) document.getElementById("tit").innerHTML = '<img src="../assets/logo-sea.png?v=20261210e" alt="SEA" style="height:30px;display:block"><b style="font:800 11px Montserrat,sans-serif;letter-spacing:3px">CAMPO</b>';
+if (!window.__temaCache) document.getElementById("tit").innerHTML = '<img src="../assets/logo-sea.png?v=20261211a" alt="SEA" style="height:30px;display:block"><b style="font:800 11px Montserrat,sans-serif;letter-spacing:3px">CAMPO</b>';
 </script>
 <script>
 {
@@ -129,7 +130,8 @@ function render() {
 }
 
 /* ---------- modelo visitas em empresas (ex.: TotalPass) ---------- */
-let fv = { reg: "", emp: "", tipo: "", st: "", ini: "", fim: "", q: "" }, midia = null;
+let fv = { reg: "", emp: "", tipo: "", st: "", ini: "", fim: "", q: "" }, midia = null, pg = 1;
+const POR_PAG = 50;
 function renderVisitas() {
   const j = R.job, V = R.visitas;
   const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
@@ -137,6 +139,10 @@ function renderVisitas() {
     && (!fv.ini || (v.data && v.data >= fv.ini)) && (!fv.fim || (v.data && v.data <= fv.fim)) && (!fv.q || (v.empresa || "").toLowerCase().includes(fv.q.toLowerCase()));
   const vs = V.filter(filtra);
   const real = vs.filter((v) => v.status === "Realizada"), ag = vs.filter((v) => v.status === "Agendada" || v.status === "Nova data"), canc = vs.filter((v) => v.status.startsWith("Cancelada"));
+  // cancelamentos: "Cancelada CC" = avisada com menos de 24h, a diária é cobrada; "Cancelada" = dentro do prazo, sem custo
+  const cc = vs.filter((v) => v.status === "Cancelada CC"), csc = vs.filter((v) => v.status === "Cancelada");
+  const paginas = Math.max(1, Math.ceil(vs.length / POR_PAG)); if (pg > paginas) pg = paginas;
+  const lista = [...vs].reverse().slice((pg - 1) * POR_PAG, pg * POR_PAG);
   const soma = (arr, k) => arr.reduce((a, v) => a + (Number(v[k]) || 0), 0);
   // como no Painel Geral da planilha: totais do contrato só com pacotes contratados; os demais aparecem como "fora do contrato"
   const P = R.pacotes, PC = P.filter((p) => Number(p.contratado) > 0), PF = P.filter((p) => !(Number(p.contratado) > 0));
@@ -171,7 +177,7 @@ function renderVisitas() {
     <div class="kpi"><span>Visitas realizadas</span><b>${n(real.length)}</b><small>${n(ag.length)} agendadas · ${n(canc.length)} canceladas</small></div>
     <div class="kpi"><span>Empresas atendidas</span><b>${n(new Set(real.map((v) => v.empresa_id)).size)}</b><small>${n(soma(real, "funcionarios"))} colaboradores nas empresas</small></div>
     <div class="kpi"><span>Pessoas atendidas</span><b>${n(soma(real, "atendidos"))}</b><small>${n(soma(real, "cadastros"))} cadastros no app</small></div>
-    <div class="kpi"><span>Brindes entregues</span><b>${n(soma(real, "brindes"))}</b><small>registrados no app</small></div>
+    <div class="kpi"><span>Cancelamentos com custo</span><b>${n(cc.length)}</b><small>${n(soma(cc, "diarias"))} diárias cobradas · menos de 24h</small></div>
   </section>
   <div class="card"><div class="hd"><h2>Diárias por pacote</h2><small>contrato inteiro, sem filtro</small></div><div class="scroll"><table><thead><tr><th>Pacote</th><th class="n">Contratado</th><th class="n">Agendado</th><th class="n">Realizado</th><th class="n">A realizar</th><th class="n">Canceladas</th><th class="n">Saldo</th><th style="width:30%">Uso do pacote</th></tr></thead><tbody>
     ${P.map((p) => `<tr><td><b>${esc(p.nome)}</b></td><td class="n">${n(p.contratado)}</td><td class="n">${n(p.agendado)}</td><td class="n">${n(p.realizado)}</td><td class="n">${n(p.a_realizar)}</td><td class="n">${n(p.cancelado)}</td>
@@ -188,7 +194,7 @@ function renderVisitas() {
     ${daEmp.map((v) => `<div style="border-bottom:1px solid var(--line);padding-bottom:12px;display:grid;gap:6px">
       <div class="row" style="justify-content:space-between"><b>${C.data(v.data)} · ${esc(v.horario || "")} · ${esc(v.tipo || v.acao || "")}</b>${chipSt(v.status)}</div>
       <div class="muted">${esc(v.tema || "")}${v.pacotes ? " · " + esc(v.pacotes) + " diária(s)" : ""}</div>
-      ${v.atendidos != null || v.cadastros != null ? `<div>Atendidos: <b>${n(v.atendidos || 0)}</b> · Cadastros: <b>${n(v.cadastros || 0)}</b> · Brindes: <b>${n(v.brindes || 0)}</b></div>` : ""}
+      ${v.atendidos != null || v.cadastros != null ? `<div>Atendidos: <b>${n(v.atendidos || 0)}</b> · Cadastros: <b>${n(v.cadastros || 0)}</b></div>` : ""}
       ${v.relatorio ? `<div class="oc">${esc(v.relatorio)}</div>` : ""}
       <div class="row" style="gap:6px">${linksV(v)}</div></div>`).join("")}
     <div><h2 style="margin-bottom:8px">Fotos e vídeos</h2>${midia === null ? '<p class="muted">Carregando…</p>' : `
@@ -206,18 +212,31 @@ function renderVisitas() {
     <div class="card"><div class="hd"><h2>Visitas realizadas por regional</h2></div><div class="bd">${porReg.map(([x, q]) => barra(x, q, porReg[0][1])).join("") || '<p class="muted">—</p>'}</div></div>
     <div class="card"><div class="hd"><h2>Por tipo de visita</h2></div><div class="bd">${porTipo.map(([x, q]) => barra(x, q, porTipo[0][1])).join("") || '<p class="muted">—</p>'}</div></div>
   </div>
-  <div class="card"><div class="hd"><h2>Visitas</h2><small>${n(vs.length)} no filtro</small></div><div class="bd" style="padding-bottom:0"><input id="vq" placeholder="Buscar empresa" value="${esc(fv.q)}" style="max-width:320px"></div><div class="scroll">
+  ${canc.length ? `<div class="card"><div class="hd"><h2>Cancelamentos</h2><small>no filtro atual</small></div><div class="bd" style="display:grid;gap:14px">
+    <section class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
+      <div class="kpi"><span>Com custo (menos de 24h)</span><b>${n(cc.length)}</b><small>${n(soma(cc, "diarias"))} diárias cobradas do pacote</small></div>
+      <div class="kpi"><span>Dentro do prazo (sem custo)</span><b>${n(csc.length)}</b><small>avisadas com mais de 24h</small></div>
+    </section>
+    ${cc.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Data</th><th>Empresa</th><th>Regional</th><th>Tipo</th><th class="n">Diárias cobradas</th></tr></thead><tbody>
+      ${[...cc].sort((a, b) => (b.data || "").localeCompare(a.data || "")).map((v) => `<tr><td>${C.data(v.data)}</td><td><button class="btn min" style="padding:0;min-height:0;text-align:left" data-emp="${esc(v.empresa_id)}">${esc(v.empresa || "")}</button></td><td>${esc(v.regional || "")}</td><td>${esc(v.tipo || "")}</td><td class="n">${n(v.diarias)}</td></tr>`).join("")}
+      <tr><td colspan="4"><b>Total</b></td><td class="n"><b>${n(soma(cc, "diarias"))}</b></td></tr>
+    </tbody></table></div>` : '<p class="muted">Nenhum cancelamento com custo no filtro.</p>'}
+  </div></div>` : ""}
+  <div class="card" id="lista"><div class="hd"><h2>Visitas</h2><small>${n(vs.length)} no filtro · página ${pg} de ${paginas}</small></div><div class="bd" style="padding-bottom:0"><input id="vq" placeholder="Buscar empresa" value="${esc(fv.q)}" style="max-width:320px"></div><div class="scroll">
     <table class="stack"><thead><tr><th>Data</th><th>Empresa</th><th>Regional</th><th>Tipo</th><th>Tema</th><th class="n">Diárias</th><th class="n">Atendidos</th><th class="n">Cadastros</th><th>Status</th></tr></thead><tbody>
-    ${[...vs].reverse().slice(0, 300).map((v) => `<tr><td>${C.data(v.data)}</td><td><button class="btn min" style="padding:0;min-height:0;text-align:left" data-emp="${esc(v.empresa_id)}">${esc(v.empresa || "")}</button></td><td>${esc(v.regional || "")}</td><td>${esc(v.tipo || "")}</td><td class="muted">${esc(v.tema || "")}</td>
+    ${lista.map((v) => `<tr><td>${C.data(v.data)}</td><td><button class="btn min" style="padding:0;min-height:0;text-align:left" data-emp="${esc(v.empresa_id)}">${esc(v.empresa || "")}</button></td><td>${esc(v.regional || "")}</td><td>${esc(v.tipo || "")}</td><td class="muted">${esc(v.tema || "")}</td>
       <td class="n">${n(v.diarias)}</td><td class="n">${v.atendidos == null ? "—" : n(v.atendidos)}</td><td class="n">${v.cadastros == null ? "—" : n(v.cadastros)}</td><td>${chipSt(v.status)}</td></tr>`).join("")}
-    </tbody></table></div>${vs.length > 300 ? '<p class="muted" style="padding:0 16px 12px">Mostrando as 300 mais recentes. Use os filtros para ver outras.</p>' : ""}</div>
-  ${R.itens.length || R.fotos.length ? `<div class="cols">
-    ${R.itens.length ? `<div class="card"><div class="hd"><h2>Brindes e materiais entregues</h2><small>contrato inteiro</small></div><div class="bd">${R.itens.map((i) => barra(i.nome, i.saidas, Math.max(...R.itens.map((x) => x.saidas)))).join("")}</div></div>` : ""}
+    </tbody></table></div>${paginas > 1 ? `<div class="pag"><span class="muted">${n((pg - 1) * POR_PAG + 1)}–${n(Math.min(pg * POR_PAG, vs.length))} de ${n(vs.length)}</span>
+      <button class="btn sec" data-pg="1" ${pg === 1 ? "disabled" : ""}>«</button><button class="btn sec" data-pg="${pg - 1}" ${pg === 1 ? "disabled" : ""}>‹ Anterior</button>
+      ${Array.from({ length: paginas }, (_, i) => i + 1).filter((i) => i === 1 || i === paginas || Math.abs(i - pg) <= 2).map((i, k, a) => (k && i - a[k - 1] > 1 ? '<span class="muted">…</span>' : "") + `<button class="btn ${i === pg ? "red" : "sec"}" data-pg="${i}">${i}</button>`).join("")}
+      <button class="btn sec" data-pg="${pg + 1}" ${pg === paginas ? "disabled" : ""}>Próxima ›</button><button class="btn sec" data-pg="${paginas}" ${pg === paginas ? "disabled" : ""}>»</button></div>` : ""}</div>
+  ${R.fotos.length ? `<div class="cols">
     ${R.fotos.length ? `<div class="card"><div class="hd"><h2>Fotos recentes</h2></div><div class="bd"><div class="gal">${R.fotos.map((p) => `<a href="${esc(p.url)}" target="_blank" rel="noopener" title="${esc(p.pdv || "")}"><img src="${esc(p.url)}" alt="${esc(p.pdv || "")}" loading="lazy"></a>`).join("")}</div></div></div>` : ""}
   </div>` : ""}`;
-  const liga = (id, k) => { const el = document.getElementById(id); if (el) el.onchange = (e) => { fv[k] = e.target.value; if (k === "emp") return porEmp(e.target.value); renderVisitas(); }; };
+  const liga = (id, k) => { const el = document.getElementById(id); if (el) el.onchange = (e) => { fv[k] = e.target.value; pg = 1; if (k === "emp") return porEmp(e.target.value); renderVisitas(); }; };
+  m.querySelectorAll("[data-pg]").forEach((b) => b.onclick = () => { if (b.disabled) return; pg = Number(b.dataset.pg); renderVisitas(); document.getElementById("lista")?.scrollIntoView({ behavior: "smooth", block: "start" }); });
   [["vreg", "reg"], ["vemp", "emp"], ["vtipo", "tipo"], ["vst", "st"], ["vini", "ini"], ["vfim", "fim"]].forEach(([a, b]) => liga(a, b));
-  const q = document.getElementById("vq"); q.oninput = () => { fv.q = q.value; clearTimeout(q._t); q._t = setTimeout(() => { renderVisitas(); const x = document.getElementById("vq"); x.focus(); x.setSelectionRange(x.value.length, x.value.length); }, 350); };
+  const q = document.getElementById("vq"); q.oninput = () => { fv.q = q.value; pg = 1; clearTimeout(q._t); q._t = setTimeout(() => { renderVisitas(); const x = document.getElementById("vq"); x.focus(); x.setSelectionRange(x.value.length, x.value.length); }, 350); };
   m.querySelectorAll("[data-emp]").forEach((b) => b.onclick = () => porEmp(b.dataset.emp));
 }
 async function porEmp(id) {

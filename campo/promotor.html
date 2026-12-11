@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SEA Campo · Promotor</title>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Montserrat:wght@800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="campo.css?v=20261210e">
+<link rel="stylesheet" href="campo.css?v=20261211a">
 <style>
 body{max-width:520px;margin:0 auto;min-height:100vh;background:var(--cream)}
 .top{background:var(--red);color:#fff;padding:18px 18px 14px;border-bottom:4px solid var(--gold)}
@@ -37,7 +37,7 @@ main{padding:18px;display:grid;gap:14px}
 <body>
 <div class="top"><div class="logo">SEA <b>CAMPO</b></div><div class="sub" id="sub">Carregando…</div><div class="dots" id="dots"></div></div>
 <main id="app"><p class="muted">Carregando…</p></main>
-<script src="config.js?v=20261210e"></script>
+<script src="config.js?v=20261211a"></script>
 <script>
 {
 const C = window.CAMPO, esc = C.esc, $ = (s) => document.querySelector(s);
@@ -316,7 +316,7 @@ async function appPromotor(token) {
   /* ----- visita em empresa: registro e finalização ----- */
   function registro() {
     const d = atual, v = visita(d); setDots(3, 4); sub.textContent = `Etapa 3 de 4 · Registro · ${v.empresa || d.codigo}`;
-    const its = (A.itens || []).filter((i) => i.job_id === d.job_id);
+    const its = []; // controle de brindes e materiais desativado na operação
     const R = lanc[d.id] ||= { at: v.atendidos ?? "", ca: v.cadastros ?? "", rel: v.relatorio || "",
       br: Object.fromEntries(its.map((i) => [i.id, -((A.saidas || []).filter((s) => s.visita_id === v.id && s.item_id === i.id).reduce((a, s) => a + s.qtd, 0))])) };
     const desenha = () => {
@@ -326,7 +326,7 @@ async function appPromotor(token) {
         <div class="step"><b>Cadastros no app</b><span class="ctl"><button data-m="ca" aria-label="Diminuir">−</button><input data-v="ca" inputmode="numeric" value="${R.ca}"><button data-p="ca" aria-label="Aumentar">+</button></span></div>
         ${its.length ? `<div style="font-weight:700;font-size:13px;margin-top:6px">Brindes entregues</div>${its.map((i) => `<div class="step"><span>${esc(i.nome)} <small class="muted">${esc(i.grupo || "")}</small></span><span class="ctl">
           <button data-m="${i.id}" aria-label="Diminuir">−</button><input data-v="${i.id}" inputmode="numeric" value="${R.br[i.id] || 0}"><button data-p="${i.id}" aria-label="Aumentar">+</button></span></div>`).join("")}` : ""}
-        <div class="tot"><span>Atendidos: <b>${C.n(Number(R.at) || 0)}</b></span><span>Brindes: <b>${C.n(totBr)}</b></span></div>
+        <div class="tot"><span>Atendidos: <b>${C.n(Number(R.at) || 0)}</b></span><span>Cadastros: <b>${C.n(Number(R.ca) || 0)}</b></span></div>
         <label class="f">Relatório da visita<textarea id="rel" placeholder="Como foi: engajamento, dúvidas mais comuns, o que o RH pediu, próximos passos">${esc(R.rel)}</textarea></label>
         <button class="btn red big" id="ir">Finalizar visita →</button>
         <button class="btn sec" id="parcial">Salvar e continuar depois</button>
@@ -341,7 +341,7 @@ async function appPromotor(token) {
       $("#parcial").onclick = async () => { const r = await C.fn("campo-promotor", { acao: "registrar", token, diaria_id: d.id, ...corpo() }); r.erro ? toast(r.erro, true) : toast("Registro salvo"); };
       $("#ir").onclick = () => { if (R.at === "" || R.at == null) return toast("Informe quantas pessoas foram atendidas.", true); encerrarVisita(); };
     };
-    const corpo = () => ({ atendidos: R.at, cadastros: R.ca, relatorio: R.rel, brindes: Object.entries(R.br).map(([item_id, qtd]) => ({ item_id, qtd })) });
+    const corpo = () => ({ atendidos: R.at, cadastros: R.ca, relatorio: R.rel, ...(its.length ? { brindes: Object.entries(R.br).map(([item_id, qtd]) => ({ item_id, qtd })) } : {}) });
     registro._corpo = corpo;
     desenha();
   }
@@ -379,7 +379,7 @@ async function appPromotor(token) {
         if (r.erro) { btn.disabled = false; btn.textContent = "Concluir e enviar visita"; return toast(r.erro, true); }
         delete lanc[d.id]; salvaLocal(); encerrarVisita._oc = "";
         await carregar();
-        app.innerHTML = `<h1>Visita enviada!</h1><div class="box">✓ Check-in<br>✓ Atendidos, cadastros e brindes<br>✓ Fotos${video ? ", vídeo" : ""} e relatório</div><p>${esc(v.empresa || "")} foi registrada e já aparece para a SEA e para o cliente. Obrigado!</p><button class="btn big" id="ag">Voltar às minhas ações</button>`;
+        app.innerHTML = `<h1>Visita enviada!</h1><div class="box">✓ Check-in<br>✓ Atendidos e cadastros<br>✓ Fotos${video ? ", vídeo" : ""} e relatório</div><p>${esc(v.empresa || "")} foi registrada e já aparece para a SEA e para o cliente. Obrigado!</p><button class="btn big" id="ag">Voltar às minhas ações</button>`;
         $("#ag").onclick = agenda; setDots(4, 4); sub.textContent = "Visita concluída";
       };
     };
