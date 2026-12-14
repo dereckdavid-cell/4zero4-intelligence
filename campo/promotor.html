@@ -5,31 +5,31 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SEA Campo · Promotor</title>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Montserrat:wght@800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="campo.css?v=20261211b">
+<link rel="stylesheet" href="campo.css?v=20261214a">
 <style>
 body{max-width:520px;margin:0 auto;min-height:100vh;background:var(--cream)}
-.top{background:var(--red);color:#fff;padding:18px 18px 14px;border-bottom:4px solid var(--gold)}
-.top .logo{font:900 18px Montserrat,sans-serif}.top .logo b{color:#F2D27A}
-.top .sub{font-size:13px;color:#F8DADD;margin-top:2px}
+.top{background:var(--lat);color:var(--on-lat);padding:18px 18px 14px;border-bottom:4px solid var(--gold)}
+.top .logo{font:900 18px Montserrat,sans-serif}.top .logo b{color:var(--acc-on-dark)}
+.top .sub{font-size:13px;color:var(--on-lat-mut);margin-top:2px}
 .dots{display:flex;gap:4px;margin-top:8px}.dots i{flex:1;height:4px;border-radius:2px;background:var(--red2)}.dots i.on{background:var(--gold)}
 main{padding:18px;display:grid;gap:14px}
-.box{background:#fff;border:1.5px solid var(--gold);border-radius:14px;padding:14px}
+.box{background:var(--card);border:1.5px solid var(--gold);border-radius:14px;padding:14px}
 .chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.chips button{min-height:44px;border-radius:10px;border:1px solid #D9C79A;background:#fff;font-weight:600;cursor:pointer}
-.chips button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
-.doc{display:flex;justify-content:space-between;align-items:center;min-height:56px;padding:0 14px;border-radius:12px;border:1.5px dashed var(--gold);background:#fff;cursor:pointer;font-weight:600}
+.chips button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;cursor:pointer}
+.chips button.on{background:var(--ink);color:var(--on-ink);border-color:var(--ink)}
+.doc{display:flex;justify-content:space-between;align-items:center;min-height:56px;padding:0 14px;border-radius:12px;border:1.5px dashed var(--gold);background:var(--card);cursor:pointer;font-weight:600}
 .doc.ok{border:1.5px solid var(--ok);color:var(--ok)}
 .doc input{display:none}
 .chk{display:flex;gap:10px;align-items:flex-start;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px}
 .chk input{width:22px;height:22px;min-height:0;flex:none;margin:0;accent-color:var(--red)}
 .big{width:100%;min-height:52px;font-size:16px;font-weight:700}
-.dia{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:4px;text-align:left;width:100%;cursor:pointer}
+.dia{background:var(--card);color:var(--ink);border:1.5px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:4px;text-align:left;width:100%;cursor:pointer}
 .dia.hoje{border:2px solid var(--red)}
-.step{display:flex;justify-content:space-between;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px 10px}
+.step{display:flex;justify-content:space-between;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 10px}
 .step .ctl{display:flex;align-items:center;gap:8px}
-.step button{width:44px;height:44px;border-radius:10px;border:1px solid #D9C79A;background:#fff;font-size:20px;cursor:pointer}
+.step button{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:20px;cursor:pointer}
 .step input{width:72px;text-align:center;font-weight:700;padding:6px}
-.tot{background:var(--ink);color:#fff;border-radius:12px;padding:12px 14px;display:flex;justify-content:space-between;font-size:14px}
+.tot{background:var(--ink);color:var(--on-ink);border-radius:12px;padding:12px 14px;display:flex;justify-content:space-between;font-size:14px}
 .alert{border-radius:12px;padding:10px 12px;font-size:13px;background:var(--goldl);color:#5E4710}.alert.bad{background:var(--badl);color:var(--bad)}
 .thumbs{display:flex;gap:6px;flex-wrap:wrap}.thumbs img{width:64px;height:64px;object-fit:cover;border-radius:8px}
 </style>
@@ -37,7 +37,7 @@ main{padding:18px;display:grid;gap:14px}
 <body>
 <div class="top"><div class="logo">SEA <b>CAMPO</b></div><div class="sub" id="sub">Carregando…</div><div class="dots" id="dots"></div></div>
 <main id="app"><p class="muted">Carregando…</p></main>
-<script src="config.js?v=20261211b"></script>
+<script src="config.js?v=20261214a"></script>
 <script>
 {
 const C = window.CAMPO, esc = C.esc, $ = (s) => document.querySelector(s);
@@ -173,11 +173,14 @@ async function appPromotor(token) {
     A = r; return true;
   }
   const job = (d) => A.jobs.find((j) => j.id === d.job_id) || {};
+  // cores do cliente na visita (ex.: TotalPass preto e verde); a agenda volta ao padrão
+  const corDoCliente = (d) => C.tema((d && C.temaAuto?.(job(d))) || C.TEMA_PADRAO);
   const skus = (d) => A.skus.filter((s) => s.job_id === d.job_id);
   const visita = (d) => (d.visita_id && (A.visitas || []).find((v) => v.id === d.visita_id)) || null;
   const etapaSeguinte = (d) => (d.checkin_em ? (visita(d) ? registro() : lancamento()) : checkin());
 
   function agenda() {
+    corDoCliente(null);
     atual = null; setDots(1, 4);
     sub.textContent = `Promotor · ${A.promotor.nome}`;
     const hoje = new Date().toLocaleDateString("sv-SE");
@@ -251,6 +254,7 @@ async function appPromotor(token) {
   }
 
   function checkin() {
+    corDoCliente(atual);
     const d = atual, v = visita(d); setDots(2, 4); sub.textContent = `Etapa 2 de 4 · Check-in · ${d.codigo}`;
     let foto = null, pos = null;
     app.innerHTML = `<h1>Check-in</h1><b>${esc(v ? v.empresa : d.codigo + " · " + (d.pdv || ""))}</b>
@@ -315,6 +319,7 @@ async function appPromotor(token) {
 
   /* ----- visita em empresa: registro e finalização ----- */
   function registro() {
+    corDoCliente(atual);
     const d = atual, v = visita(d); setDots(3, 4); sub.textContent = `Etapa 3 de 4 · Registro · ${v.empresa || d.codigo}`;
     const its = []; // controle de brindes e materiais desativado na operação
     const R = lanc[d.id] ||= { at: v.atendidos ?? "", ca: v.cadastros ?? "", rel: v.relatorio || "",
